@@ -40,6 +40,7 @@ const prelaunchColumns: { title: string; links: FooterLink[] }[] = [
   {
     title: "Company",
     links: [
+      { href: "/blog", label: "Guides" },
       { href: "/contact", label: "Contact" },
       { href: "/privacy", label: "Privacy" },
       { href: "/terms", label: "Terms" },
@@ -62,7 +63,7 @@ export async function SiteFooter({ prelaunch }: { prelaunch: boolean }) {
     : [
         {
           title: "Find a PG",
-          links: [{ href: "/pgs", label: "Explore all PGs" }, ...cityLinks(cities)],
+          links: [{ href: "/pgs", label: "Explore all PGs" }, ...cityLinks(cities), { href: "/blog", label: "Guides" }],
         },
         ...columns,
       ];

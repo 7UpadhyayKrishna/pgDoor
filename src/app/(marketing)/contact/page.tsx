@@ -4,6 +4,7 @@ import { ContactForm } from "@/components/contact-form";
 import { StaticPage, StaticSection } from "@/components/static-page";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/contact" },
   title: "Contact",
   description: "Contact the pgDoor team, or list your PG and we'll call you back.",
 };

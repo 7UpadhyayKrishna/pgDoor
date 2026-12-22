@@ -26,7 +26,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
       canonical: url,
       types: { "application/rss+xml": "/blog/feed.xml", "application/feed+json": "/blog/feed.json" },
     },
-    openGraph: { title: TITLE, description: DESCRIPTION, url, type: "website" },
+    openGraph: { title: TITLE, description: DESCRIPTION, url, type: "website", images: ["/opengraph-image"] },
   };
 }
 

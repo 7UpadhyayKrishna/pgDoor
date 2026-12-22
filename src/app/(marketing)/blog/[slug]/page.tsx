@@ -58,7 +58,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       url: `/blog/${post.slug}`,
       siteName: "pgDoor",
       locale: "en_IN",
-      images: image ? [{ url: image, alt: post.coverAlt || post.title }] : undefined,
+      images: image ? [{ url: image, alt: post.coverAlt || post.title }] : ["/opengraph-image"],
       publishedTime: post.publishedAt?.toISOString(),
       modifiedTime: post.updatedAt.toISOString(),
       authors: post.author ? [`${siteUrl()}/blog/author/${post.author.slug}`] : undefined,

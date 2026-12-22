@@ -3,11 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { isPrelaunch } from "@/lib/launch";
 import { siteUrl } from "@/lib/site";
 import { listAllPublished } from "@/modules/blog";
+import { getIndexableDestinations } from "@/modules/destinations";
+import { memoryCache } from "@/lib/memory-cache";
 
 export const dynamic = "force-dynamic";
 
 const STATIC_PAGES = ["/", "/owners", "/owners/register", "/about", "/help", "/contact", "/privacy", "/terms", "/refund-policy", "/blog"];
-const SEEKER_STATIC_PAGES = ["/pgs", "/compare"];
+/** These pages redirect to "/" before launch. */
+const PRELAUNCH_REDIRECTED_PAGES = new Set(["/about", "/help"]);
+const SEEKER_STATIC_PAGES = ["/pgs", "/methodology"];
 
 async function blogEntries(base: string): Promise<MetadataRoute.Sitemap> {
   // Posts canonicalised to another site shouldn't be listed as ours.
@@ -46,10 +50,15 @@ async function blogEntries(base: string): Promise<MetadataRoute.Sitemap> {
   ];
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+export default memoryCache(buildSitemap, "sitemap", 300_000);
+
+async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
   const now = new Date();
-  const entries: MetadataRoute.Sitemap = STATIC_PAGES.map((path) => ({
+  const prelaunch = isPrelaunch();
+  const entries: MetadataRoute.Sitemap = STATIC_PAGES.filter(
+    (path) => !(prelaunch && PRELAUNCH_REDIRECTED_PAGES.has(path)),
+  ).map((path) => ({
     url: `${base}${path}`,
     lastModified: now,
     changeFrequency: "monthly",
@@ -59,17 +68,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   entries.push(...(await blogEntries(base)));
 
   // Seeker pages redirect to "/" before launch, so they don't belong in the sitemap yet.
-  if (isPrelaunch()) return entries;
+  if (prelaunch) return entries;
 
-  const properties = await prisma.property.findMany({
-    where: { status: "PUBLISHED" },
-    select: {
-      slug: true,
-      updatedAt: true,
-      city: { select: { slug: true } },
-      area: { select: { slug: true } },
-    },
-  });
+  const [properties, destinations] = await Promise.all([
+    prisma.property.findMany({
+      where: { status: "PUBLISHED" },
+      select: {
+        slug: true,
+        updatedAt: true,
+        city: { select: { slug: true } },
+        area: { select: { slug: true } },
+      },
+    }),
+    getIndexableDestinations().catch(() => []),
+  ]);
 
   const cities = new Set<string>();
   const areas = new Set<string>();
@@ -103,6 +115,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: property.updatedAt,
       changeFrequency: "weekly" as const,
       priority: 0.7,
+    })),
+    ...destinations.map((destination) => ({
+      url: `${base}/pg-near/${destination.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
     })),
   ];
 }

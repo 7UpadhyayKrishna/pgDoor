@@ -15,6 +15,9 @@ function PrelaunchHeader({ user }: { user: AuthUser | null }) {
       <div className="container-pg flex h-16 items-center justify-between gap-3">
         <Logo />
         <div className="flex items-center gap-2">
+          <Button asChild variant="ghost" className="hidden sm:inline-flex">
+            <Link href="/blog">Guides</Link>
+          </Button>
           {canAccessAdmin(user) ? (
             <Button asChild variant="ghost" className="hidden sm:inline-flex">
               <Link href="/admin">Admin</Link>

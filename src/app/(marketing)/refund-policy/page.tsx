@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { StaticPage, StaticSection } from "@/components/static-page";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/refund-policy" },
   title: "Refund policy",
   description: "pgDoor doesn't collect rent or deposits. Here's who to talk to about refunds.",
 };

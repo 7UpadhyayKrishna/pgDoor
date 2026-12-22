@@ -10,7 +10,7 @@
   --success: #15803d;
   --warning: #d97706;
   --error: #dc2626;
-  --muted: #94a3b8;
+  --muted: #5b6b80; /* 5.0:1 on the page background (WCAG AA) */
   --background: #f3f6f4;
   --foreground: #0f172a;
   --card: #ffffff;

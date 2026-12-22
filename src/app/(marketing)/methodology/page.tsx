@@ -1,5 +1,8 @@
 export const metadata = {
   title: "How pgDoor scores commute, livability and safety",
+  description:
+    "How pgDoor calculates commute time, commute fares, true monthly cost, livability and women's safety scores for PGs in Gurgaon and Delhi NCR.",
+  alternates: { canonical: "/methodology" },
 };
 
 export default function MethodologyPage() {

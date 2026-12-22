@@ -4,6 +4,7 @@ import { Building2, UserRound } from "lucide-react";
 import { isPrelaunchForViewer } from "@/lib/launch-server";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/signup" },
   title: "Sign up",
   description: "Create a pgDoor account as a tenant looking for a PG, or list your PG for free as an owner.",
 };

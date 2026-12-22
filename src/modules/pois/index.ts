@@ -2,6 +2,7 @@ import { PoiCategory } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { haversineKm } from "@/lib/utils";
 import { fetchMapLayerPois } from "@/lib/places";
+import { memoryCache } from "@/lib/memory-cache";
 
 const CATEGORY_LAYERS: { category: PoiCategory; layer: "transport" | "daily" | "lifestyle" | "essentials" }[] = [
   { category: "METRO", layer: "transport" },
@@ -16,8 +17,9 @@ function minutesWalk(km: number) {
   return Math.max(1, Math.round((km / 5) * 60));
 }
 
-export async function nearbyForProperty(propertyId: string, lat: number, lng: number) {
+export const nearbyForProperty = memoryCache(async function nearbyForProperty(propertyId: string, lat: number, lng: number) {
   const existing = await prisma.propertyPoi.findMany({
+    relationLoadStrategy: "join",
     where: { propertyId },
     include: { poi: true },
     take: 40,
@@ -100,6 +102,6 @@ export async function nearbyForProperty(propertyId: string, lat: number, lng: nu
     latitude: poi.latitude,
     longitude: poi.longitude,
   }));
-}
+}, "nearby-for-property", 300_000);
 
 export { CATEGORY_LAYERS };

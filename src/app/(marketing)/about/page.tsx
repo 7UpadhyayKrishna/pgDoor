@@ -3,6 +3,7 @@ import Link from "next/link";
 import { StaticPage, StaticSection } from "@/components/static-page";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/about" },
   title: "About us",
   description: "pgDoor helps tenants in Gurgaon and NCR find a PG by daily commute, rent and true monthly cost.",
 };

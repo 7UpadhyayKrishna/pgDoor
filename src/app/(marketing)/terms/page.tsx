@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { StaticPage, StaticSection } from "@/components/static-page";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms of use",
   description: "The terms for using pgDoor as a tenant or a PG owner.",
 };

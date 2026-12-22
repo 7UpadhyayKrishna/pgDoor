@@ -35,6 +35,10 @@ import {
   resolveSlugRedirect,
 } from "@/modules/properties";
 import { ReportListing } from "@/components/listing/report-listing";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/blog/json-ld";
+import { describeListing, listingJsonLd } from "@/lib/listing-seo";
+import { STALE_AVAILABILITY_DAYS } from "@/lib/constants";
 import { PgCard } from "@/components/search/pg-card";
 import { notFound, permanentRedirect } from "next/navigation";
 
@@ -73,7 +77,7 @@ export async function generateMetadata({
       description,
       url,
       siteName: "pgDoor",
-      images: image ? [{ url: image, alt: property.name }] : undefined,
+      images: image ? [{ url: image, alt: property.name }] : ["/opengraph-image"],
     },
     twitter: {
       card: image ? "summary_large_image" : "summary",
@@ -115,6 +119,10 @@ export default async function PgDetailPage({
   const origin = parseOrigin(query);
   const productMode = parseCommuteMode(origin?.mode);
   const full = property.availableBeds <= 0;
+  const availabilityStale =
+    Date.now() - new Date(property.availabilityConfirmedAt).getTime() >
+    STALE_AVAILABILITY_DAYS * 24 * 60 * 60 * 1000;
+  const generatedDescription = describeListing(property);
   const [nearby, essentials, commuteProfile, similar] = await Promise.all([
     getNearbyForArea(property.areaId),
     nearbyForProperty(property.id, property.latitude, property.longitude),
@@ -159,8 +167,12 @@ export default async function PgDetailPage({
   return (
     <div className="pb-32 md:pb-28 lg:pb-8">
       <div className="container-pg flex items-center justify-between py-2 sm:py-3">
-        <Link href="/pgs" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white">
-          <ArrowLeft className="h-5 w-5" />
+        <Link
+          href="/pgs"
+          aria-label="Back to all PGs"
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden />
         </Link>
         <div className="flex gap-1">
           <ShareListingButton slug={property.slug} name={property.name} />
@@ -169,6 +181,16 @@ export default async function PgDetailPage({
       </div>
 
       <div className="container-pg">
+        <Breadcrumbs
+          className="mb-3"
+          items={[
+            { name: "Home", href: "/" },
+            { name: property.city.name, href: `/pgs/${property.city.slug}` },
+            { name: property.area.name, href: `/pgs/${property.city.slug}/${property.area.slug}` },
+            { name: property.name, href: `/pg/${property.slug}` },
+          ]}
+        />
+        <JsonLd data={listingJsonLd(property)} />
         <Gallery
           photos={property.photos}
           name={property.name}
@@ -183,7 +205,16 @@ export default async function PgDetailPage({
           <p className="mt-1 flex items-start gap-1 text-sm text-muted-foreground sm:text-base">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              {property.area.name}, {property.city.name}
+              <Link
+                href={`/pgs/${property.city.slug}/${property.area.slug}`}
+                className="hover:text-ink hover:underline"
+              >
+                {property.area.name}
+              </Link>
+              ,{" "}
+              <Link href={`/pgs/${property.city.slug}`} className="hover:text-ink hover:underline">
+                {property.city.name}
+              </Link>
               {property.address ? (
                 <>
                   <br />
@@ -290,7 +321,9 @@ export default async function PgDetailPage({
               </p>
             )}
             <p className="text-sm text-muted-foreground">
-              Updated {formatUpdatedAt(property.availabilityConfirmedAt)}
+              {availabilityStale
+                ? `Availability last confirmed ${formatUpdatedAt(property.availabilityConfirmedAt)}. Ask the owner for current availability.`
+                : `Updated ${formatUpdatedAt(property.availabilityConfirmedAt)}`}
             </p>
             {property.moveInFrom ? (
               <p className="mt-2 text-sm">
@@ -306,14 +339,12 @@ export default async function PgDetailPage({
             ) : null}
           </div>
 
-          {property.description ? (
-            <section className="mt-8">
-              <h2 className="text-lg font-semibold">About this PG</h2>
-              <p className="mt-2 whitespace-pre-line text-sm leading-6 text-ink/80 sm:text-base">
-                {property.description}
-              </p>
-            </section>
-          ) : null}
+          <section className="mt-8">
+            <h2 className="text-lg font-semibold">About this PG</h2>
+            <p className="mt-2 whitespace-pre-line text-sm leading-6 text-ink/80 sm:text-base">
+              {property.description?.trim() || generatedDescription}
+            </p>
+          </section>
 
           {property.roomTypes.length ? (
             <section className="mt-8">

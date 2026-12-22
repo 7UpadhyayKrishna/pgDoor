@@ -1,7 +1,7 @@
 {
   "name": "pgDoor",
   "short_name": "pgDoor",
-  "description": "Find your next PG. Verified PGs. Real photos. Real availability.",
+  "description": "Find your next PG by your daily commute. Real photos, listed rent and availability dates.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F3F6F4",

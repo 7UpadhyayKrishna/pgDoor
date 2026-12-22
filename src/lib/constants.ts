@@ -67,7 +67,7 @@ export const VERIFICATION_LABEL: Record<string, string> = {
 export const QUICK_CHIPS = [
   {
     label: "Near Cyber City",
-    href: "/pgs?destLat=28.4940&destLng=77.0881&destLabel=Cyber%20City&commuteMax=20&mode=metro&budgetMax=15000&sort=true_cost",
+    href: "/pg-near/cyber-city",
   },
   { label: "Under ₹10K", href: "/pgs?budgetMax=10000" },
   { label: "Single room", href: "/pgs?sharing=SINGLE" },
@@ -80,6 +80,7 @@ export const NAV = {
   desktop: [
     { label: "Find PGs", href: "/pgs" },
     { label: "Explore", href: "/pgs?view=map" },
+    { label: "Guides", href: "/blog" },
     { label: "For Owners", href: "/owners" },
   ],
   mobile: [

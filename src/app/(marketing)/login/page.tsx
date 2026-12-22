@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { LoginMethods } from "@/components/auth/login-methods";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/login" },
   title: "Log in",
   description: "Log in to pgDoor with your mobile number to save PGs, enquire and book visits.",
   robots: { index: false, follow: true },

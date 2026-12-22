@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { StaticPage, StaticSection } from "@/components/static-page";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy policy",
   description: "What pgDoor collects, why, and how you can ask us to delete it.",
 };

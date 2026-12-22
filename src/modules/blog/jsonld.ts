@@ -61,8 +61,9 @@ export function organizationJsonLd(siteUrl: string) {
   };
 }
 
-export function websiteJsonLd(siteUrl: string) {
-  return {
+export function websiteJsonLd(siteUrl: string, options: { searchAction?: boolean } = {}) {
+  const searchAction = options.searchAction ?? true;
+  return compact({
     "@context": "https://schema.org",
     "@type": "WebSite",
     "@id": `${siteUrl}/#website`,
@@ -70,12 +71,15 @@ export function websiteJsonLd(siteUrl: string) {
     url: siteUrl,
     inLanguage: "en-IN",
     publisher: { "@id": `${siteUrl}/#organization` },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: { "@type": "EntryPoint", urlTemplate: `${siteUrl}/pgs?q={search_term_string}` },
-      "query-input": "required name=search_term_string",
-    },
-  };
+    // /pgs redirects to the homepage before launch, so the search action is omitted then.
+    potentialAction: searchAction
+      ? {
+          "@type": "SearchAction",
+          target: { "@type": "EntryPoint", urlTemplate: `${siteUrl}/pgs?q={search_term_string}` },
+          "query-input": "required name=search_term_string",
+        }
+      : undefined,
+  });
 }
 
 export function personJsonLd(author: JsonLdAuthor, siteUrl: string) {

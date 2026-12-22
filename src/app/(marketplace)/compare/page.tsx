@@ -5,6 +5,8 @@ import { CompareView } from "@/components/compare/compare-view";
 export const metadata: Metadata = {
   title: "Compare PGs",
   description: "Compare two PGs side by side and see how well each matches your requirements.",
+  alternates: { canonical: "/compare" },
+  robots: { index: false, follow: true },
 };
 
 export default function ComparePage() {

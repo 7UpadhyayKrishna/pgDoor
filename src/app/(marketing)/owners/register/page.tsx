@@ -9,8 +9,9 @@ import { isPrelaunchForViewer } from "@/lib/launch-server";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "List your PG for free",
+  title: "Add your PG listing",
   description: "Add your PG on pgDoor in about 5 minutes. Free listing, no commission, direct tenant enquiries.",
+  alternates: { canonical: "/owners/register" },
 };
 
 export default async function OwnerRegisterPage() {

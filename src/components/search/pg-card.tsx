@@ -151,7 +151,10 @@ export function PgCard({
           ) : null}
           <p className="text-sm">
             {full ? (
-              <span className="text-muted-foreground">Currently full</span>
+              <span className="text-muted-foreground">
+                Currently full
+                {availabilityFresh ? "" : ` · last confirmed ${formatUpdatedAt(property.availabilityConfirmedAt)}`}
+              </span>
             ) : (
               <span className="text-success">
                 {property.availableBeds} beds · updated{" "}

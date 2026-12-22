@@ -40,11 +40,13 @@ export async function generateMetadata(): Promise<Metadata> {
     return {
       title: { absolute: "List your PG for free · pgDoor" },
       description: `List your PG on pgDoor for free. No commission, no brokerage. Tenants start searching on ${LAUNCH_DATE_LABEL}.`,
+      alternates: { canonical: "/owners" },
     };
   }
   return {
     title: "List your PG for free",
     description: "List your PG on pgDoor for free. No commission, no brokerage. Get OTP-verified enquiries from tenants who commute nearby.",
+    alternates: { canonical: "/owners" },
   };
 }
 

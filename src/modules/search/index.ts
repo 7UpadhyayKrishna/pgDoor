@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { unstable_cache } from "next/cache";
+import { memoryCache } from "@/lib/memory-cache";
 import {
   PgType,
   Prisma,
@@ -419,7 +420,9 @@ function sortByRelevance(
   return b.ratingAvg - a.ratingAvg;
 }
 
-export async function searchProperties(filters: SearchFilters) {
+export const searchProperties = memoryCache(searchPropertiesUncached, "search-properties", 60_000);
+
+async function searchPropertiesUncached(filters: SearchFilters) {
   const page = filters.page ?? 1;
   const rowInclude = cardIncludeFor(filters.sharing);
   const where: Prisma.PropertyWhereInput = {
@@ -515,6 +518,7 @@ export async function searchProperties(filters: SearchFilters) {
 
   if (useAreaRelevance) {
     const rows = await prisma.property.findMany({
+      relationLoadStrategy: "join",
       where,
       include: rowInclude,
     });
@@ -541,6 +545,7 @@ export async function searchProperties(filters: SearchFilters) {
     where.longitude = { gte: box.west, lte: box.east };
 
     let rows = await prisma.property.findMany({
+      relationLoadStrategy: "join",
       where,
       select: commuteRankSelect,
     });
@@ -643,6 +648,7 @@ export async function searchProperties(filters: SearchFilters) {
       pageIds.length === 0
         ? []
         : await prisma.property.findMany({
+            relationLoadStrategy: "join",
             where: { id: { in: pageIds } },
             include: rowInclude,
           });
@@ -669,6 +675,7 @@ export async function searchProperties(filters: SearchFilters) {
   // Bounds-only search (pan map without destination)
   if (bounds) {
     let rows = await prisma.property.findMany({
+      relationLoadStrategy: "join",
       where,
       include: rowInclude,
       orderBy,
@@ -695,6 +702,7 @@ export async function searchProperties(filters: SearchFilters) {
   const [total, rows, pinRows] = await Promise.all([
     prisma.property.count({ where }),
     prisma.property.findMany({
+      relationLoadStrategy: "join",
       where,
       include: rowInclude,
       orderBy,
@@ -702,6 +710,7 @@ export async function searchProperties(filters: SearchFilters) {
       take: SEARCH_PAGE_SIZE,
     }),
     prisma.property.findMany({
+      relationLoadStrategy: "join",
       where,
       select: pinSelect,
       orderBy,
@@ -719,9 +728,12 @@ export async function searchProperties(filters: SearchFilters) {
   };
 }
 
-export async function getPublishedBySlug(slug: string) {
+export const getPublishedBySlug = memoryCache(getPublishedBySlugUncached, "published-by-slug", 60_000);
+
+async function getPublishedBySlugUncached(slug: string) {
   const property = await prisma.property.findUnique({
     where: { slug },
+    relationLoadStrategy: "join",
     include: {
       ...publicInclude,
       photos: { orderBy: { sortOrder: "asc" } },
@@ -740,6 +752,7 @@ export async function getPublishedBySlug(slug: string) {
 /** Current slug for a renamed listing, so old links can 301 instead of 404. */
 export async function resolveSlugRedirect(slug: string) {
   const row = await prisma.propertySlugRedirect.findUnique({
+    relationLoadStrategy: "join",
     where: { slug },
     select: { property: { select: { slug: true, status: true } } },
   });
@@ -747,7 +760,9 @@ export async function resolveSlugRedirect(slug: string) {
 }
 
 /** PGs with free beds near a listing: same area first, then the rest of the city. */
-export async function getSimilarOpen(
+export const getSimilarOpen = memoryCache(getSimilarOpenUncached, "similar-open", 60_000);
+
+async function getSimilarOpenUncached(
   property: { id: string; areaId: string; cityId: string; pgType: PgType },
   limit = 4,
 ) {
@@ -761,6 +776,7 @@ export async function getSimilarOpen(
     { minRent: "asc" },
   ];
   const sameArea = await prisma.property.findMany({
+    relationLoadStrategy: "join",
     where: { ...base, areaId: property.areaId },
     include: cardInclude,
     orderBy,
@@ -770,6 +786,7 @@ export async function getSimilarOpen(
     sameArea.length >= limit
       ? []
       : await prisma.property.findMany({
+          relationLoadStrategy: "join",
           where: {
             ...base,
             cityId: property.cityId,
@@ -784,12 +801,36 @@ export async function getSimilarOpen(
 
 export async function getFeatured(limit = 8) {
   const rows = await prisma.property.findMany({
+    relationLoadStrategy: "join",
     where: { status: "PUBLISHED" },
     include: cardInclude,
-    orderBy: [{ featured: "desc" }, { ratingAvg: "desc" }],
-    take: limit,
+    orderBy: [
+      { availableBeds: "desc" },
+      { featured: "desc" },
+      { availabilityConfirmedAt: "desc" },
+      { minRent: "asc" },
+    ],
   });
-  return rows.map((row) => toPublicCard(row));
+  const available = rows.filter((row) => row.availableBeds > 0);
+  const pool = available.length >= limit ? available : rows;
+  // Spread the selection across the price range instead of only the top of one ordering.
+  const byPrice = [...pool].sort((a, b) => a.minRent - b.minRent);
+  const picked: typeof rows = [];
+  if (byPrice.length <= limit) {
+    picked.push(...byPrice);
+  } else {
+    for (let i = 0; i < limit; i++) {
+      picked.push(byPrice[Math.floor((i * (byPrice.length - 1)) / (limit - 1))]);
+    }
+  }
+  const featuredFirst = pool.filter((row) => row.featured && !picked.includes(row));
+  for (const row of featuredFirst) {
+    if (picked.length >= limit) break;
+    picked.push(row);
+  }
+  return picked
+    .sort((a, b) => Number(b.availableBeds > 0) - Number(a.availableBeds > 0) || a.minRent - b.minRent)
+    .map((row) => toPublicCard(row));
 }
 
 export const getCachedFeatured = unstable_cache(
@@ -958,6 +999,7 @@ export async function createListing(ownerProfileId: string, input: ListingInput)
   }, LISTING_TX_OPTIONS);
 
   return prisma.property.findUniqueOrThrow({
+    relationLoadStrategy: "join",
     where: { id: property.id },
     include: publicInclude,
   });
@@ -965,6 +1007,7 @@ export async function createListing(ownerProfileId: string, input: ListingInput)
 
 export async function getOwnerProperty(ownerProfileId: string | null, propertyId: string, isAdmin = false) {
   const property = await prisma.property.findUnique({
+    relationLoadStrategy: "join",
     where: { id: propertyId },
     include: {
       city: true,
@@ -1027,6 +1070,7 @@ export async function updateListing(
   }, LISTING_TX_OPTIONS);
 
   return prisma.property.findUniqueOrThrow({
+    relationLoadStrategy: "join",
     where: { id: propertyId },
     include: publicInclude,
   });
@@ -1034,6 +1078,7 @@ export async function updateListing(
 
 export async function listOwnerProperties(ownerProfileId: string) {
   return prisma.property.findMany({
+    relationLoadStrategy: "join",
     where: { ownerId: ownerProfileId },
     include: publicInclude,
     orderBy: { updatedAt: "desc" },

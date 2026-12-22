@@ -1,10 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
+import { memoryCache } from "@/lib/memory-cache";
 import { fetchNearbyPlaces, type NearbyPlace } from "@/lib/places";
 import { normalizeQuery, scoreAreaMatch } from "@/modules/locations/score";
 
 export async function listCities() {
   return prisma.city.findMany({
+    relationLoadStrategy: "join",
     where: { isActive: true },
     orderBy: { name: "asc" },
     include: {
@@ -16,6 +18,7 @@ export async function listCities() {
 /** Lightweight city list for search dropdowns (no areas). */
 export async function listCityOptions() {
   return prisma.city.findMany({
+    relationLoadStrategy: "join",
     where: { isActive: true },
     orderBy: { name: "asc" },
     select: { name: true, slug: true },
@@ -47,6 +50,7 @@ async function loadCityInventory(): Promise<CityInventory[]> {
       const count = countByCity.get(city.id) ?? 0;
       const sample = count
         ? await prisma.photo.findFirst({
+            relationLoadStrategy: "join",
             where: { property: { cityId: city.id, status: "PUBLISHED" } },
             orderBy: [{ property: { featured: "desc" } }, { sortOrder: "asc" }],
             select: { url: true },
@@ -63,25 +67,28 @@ export const getCachedCityInventory = unstable_cache(loadCityInventory, ["city-i
   revalidate: 300,
 });
 
-export async function getCityBySlug(slug: string) {
+export const getCityBySlug = memoryCache(async function getCityBySlug(slug: string) {
   return prisma.city.findUnique({
+    relationLoadStrategy: "join",
     where: { slug },
     include: { areas: { orderBy: { name: "asc" } } },
   });
-}
+}, "city-by-slug", 300_000);
 
-export async function getAreaBySlugs(citySlug: string, areaSlug: string) {
+export const getAreaBySlugs = memoryCache(async function getAreaBySlugs(citySlug: string, areaSlug: string) {
   const city = await prisma.city.findUnique({ where: { slug: citySlug } });
   if (!city) return null;
   const area = await prisma.area.findUnique({
+    relationLoadStrategy: "join",
     where: { cityId_slug: { cityId: city.id, slug: areaSlug } },
     include: { city: true },
   });
   return area;
-}
+}, "area-by-slugs", 300_000);
 
 export async function listLandmarks(cityId?: string) {
   return prisma.landmark.findMany({
+    relationLoadStrategy: "join",
     where: cityId ? { cityId } : undefined,
     orderBy: { name: "asc" },
   });
@@ -145,6 +152,7 @@ async function loadNearbyForArea(areaId: string): Promise<{
   places: NearbyPlace[];
 } | null> {
   const area = await prisma.area.findUnique({
+    relationLoadStrategy: "join",
     where: { id: areaId },
     select: { id: true, name: true, latitude: true, longitude: true },
   });

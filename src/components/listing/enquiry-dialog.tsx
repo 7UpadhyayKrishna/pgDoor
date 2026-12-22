@@ -120,13 +120,14 @@ export function EnquirySheet({
           </SheetTitle>
           {step === "form" ? (
             <div className="mt-4 space-y-4">
-              <div>
-                <Label>When do you want to move?</Label>
+              <div role="group" aria-labelledby="enquiry-move-in-label">
+                <Label id="enquiry-move-in-label">When do you want to move?</Label>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {WINDOWS.map((w) => (
                     <button
                       key={w}
                       type="button"
+                      aria-pressed={moveInWindow === w}
                       onClick={() => setMoveInWindow(w)}
                       className={`min-h-11 rounded-xl border px-3 text-sm ${
                         moveInWindow === w ? "border-primary bg-primary-soft" : "border-input"
@@ -137,13 +138,14 @@ export function EnquirySheet({
                   ))}
                 </div>
               </div>
-              <div>
-                <Label>Room preference</Label>
+              <div role="group" aria-labelledby="enquiry-room-label">
+                <Label id="enquiry-room-label">Room preference</Label>
                 <div className="mt-2 flex gap-2">
                   {ROOMS.map((r) => (
                     <button
                       key={r}
                       type="button"
+                      aria-pressed={roomPreference === r}
                       onClick={() => setRoomPreference(r)}
                       className={`min-h-11 flex-1 rounded-xl border px-2 text-sm ${
                         roomPreference === r ? "border-primary bg-primary-soft" : "border-input"
@@ -155,8 +157,9 @@ export function EnquirySheet({
                 </div>
               </div>
               <div>
-                <Label>Budget</Label>
+                <Label htmlFor="enquiry-budget">Budget</Label>
                 <Input
+                  id="enquiry-budget"
                   className="mt-2"
                   inputMode="numeric"
                   placeholder="₹"
@@ -165,8 +168,9 @@ export function EnquirySheet({
                 />
               </div>
               <div>
-                <Label>Message to owner (optional)</Label>
+                <Label htmlFor="enquiry-message">Message to owner (optional)</Label>
                 <textarea
+                  id="enquiry-message"
                   className="mt-2 min-h-24 w-full rounded-xl border px-3 py-2 text-sm"
                   placeholder="Ask about availability, food, or visit timings…"
                   value={message}
@@ -175,9 +179,11 @@ export function EnquirySheet({
                 />
               </div>
               <div>
-                <Label>Phone</Label>
+                <Label htmlFor="enquiry-phone">Phone</Label>
                 <Input
+                  id="enquiry-phone"
                   className="mt-2"
+                  autoComplete="tel-national"
                   type="tel"
                   inputMode="numeric"
                   maxLength={10}
@@ -199,6 +205,7 @@ export function EnquirySheet({
             <div className="mt-4 space-y-3">
               <p className="text-sm text-muted-foreground">Enter the OTP sent to {phone}.</p>
               <Input
+                aria-label="OTP"
                 value={code}
                 inputMode="numeric"
                 autoComplete="one-time-code"

@@ -23,7 +23,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     title: n > 1 ? `${title} (page ${n})` : title,
     description,
     alternates: { canonical: url },
-    openGraph: { title, description, url },
+    openGraph: { title, description, url, images: ["/opengraph-image"] },
     robots: total < MIN_INDEXABLE_POSTS ? { index: false, follow: true } : undefined,
   };
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { StaticPage, StaticSection } from "@/components/static-page";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/help" },
   title: "Help center",
   description: "How to search, enquire, book visits and list a PG on pgDoor.",
 };

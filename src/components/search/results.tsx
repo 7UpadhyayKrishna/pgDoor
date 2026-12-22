@@ -23,11 +23,19 @@ export async function SearchResults({
   area,
   raw,
   heading,
+  headingAs = "h1",
+  breadcrumbs,
+  children,
 }: {
   city?: string;
   area?: string;
   raw: Record<string, string | string[] | undefined>;
   heading: string;
+  /** Use "h2" when the page already renders its own H1 above the results. */
+  headingAs?: "h1" | "h2";
+  breadcrumbs?: React.ReactNode;
+  /** Extra content shown below the results, such as related links. */
+  children?: React.ReactNode;
 }) {
   const amenities = Array.isArray(raw.amenities)
     ? raw.amenities
@@ -103,7 +111,8 @@ export async function SearchResults({
     ? `PGs near ${destLabel}`
     : nameSearch
       ? `Results for “${q}”`
-      : placeName;
+      : heading;
+  const Heading = headingAs;
   const hasUserFilters = Object.entries(raw).some(
     ([key, value]) => !PRESENTATION_PARAMS.has(key) && Boolean(single(value)),
   );
@@ -139,6 +148,7 @@ export async function SearchResults({
 
   return (
     <div className="container-pg py-4 pb-48 md:py-8 md:pb-40">
+      {breadcrumbs}
       <div className="flex items-center gap-3">
         <Link
           href="/"
@@ -148,7 +158,9 @@ export async function SearchResults({
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold">{displayHeading}</h1>
+          <Heading className={headingAs === "h2" && destLabel ? "sr-only" : "truncate text-xl font-semibold"}>
+            {displayHeading}
+          </Heading>
           {hasDestination && filters.commuteMax ? (
             <p className="text-sm text-muted-foreground">
               {`Within ${filters.commuteMax} min ${filters.mode ? modeText(filters.mode) : ""}`.trim()}
@@ -205,6 +217,7 @@ export async function SearchResults({
           </Suspense>
         </div>
       </div>
+      {children}
     </div>
   );
 }

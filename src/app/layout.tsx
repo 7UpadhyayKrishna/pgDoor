@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { siteUrl } from "@/lib/site";
+import { isPrelaunch } from "@/lib/launch";
 import { organizationJsonLd, websiteJsonLd } from "@/modules/blog/jsonld";
 import { JsonLd } from "@/components/blog/json-ld";
 
@@ -43,7 +44,12 @@ export default function RootLayout({
   return (
     <html lang="en-IN">
       <body className={`${plusJakarta.variable} font-sans antialiased min-h-screen bg-canvas text-ink`}>
-        <JsonLd data={[organizationJsonLd(siteUrl()), websiteJsonLd(siteUrl())]} />
+        <JsonLd
+          data={[
+            organizationJsonLd(siteUrl()),
+            websiteJsonLd(siteUrl(), { searchAction: !isPrelaunch() }),
+          ]}
+        />
         {children}
       </body>
     </html>

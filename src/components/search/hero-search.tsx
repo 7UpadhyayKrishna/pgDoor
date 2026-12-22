@@ -63,8 +63,8 @@ export function HeroSearch() {
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block min-w-0">
-          <span className="px-2 text-xs font-medium text-muted-foreground">
+        <div className="block min-w-0" role="group" aria-labelledby="hero-commute-label">
+          <span id="hero-commute-label" className="px-2 text-xs font-medium text-muted-foreground">
             Max commute
           </span>
           <div className="mt-1 flex flex-wrap gap-1.5 px-1">
@@ -72,6 +72,8 @@ export function HeroSearch() {
               <button
                 key={opt.value}
                 type="button"
+                aria-label={opt.label}
+                aria-pressed={commuteMax === opt.value}
                 onClick={() => setCommuteMax(opt.value)}
                 className={`h-9 rounded-full px-3 text-xs font-medium ${
                   commuteMax === opt.value
@@ -83,10 +85,10 @@ export function HeroSearch() {
               </button>
             ))}
           </div>
-        </label>
+        </div>
 
-        <label className="block min-w-0">
-          <span className="px-2 text-xs font-medium text-muted-foreground">
+        <div className="block min-w-0" role="group" aria-labelledby="hero-budget-label">
+          <span id="hero-budget-label" className="px-2 text-xs font-medium text-muted-foreground">
             Monthly budget
           </span>
           <div className="mt-1 flex flex-wrap gap-1.5 px-1">
@@ -94,6 +96,8 @@ export function HeroSearch() {
               <button
                 key={opt.value}
                 type="button"
+                aria-label={opt.label}
+                aria-pressed={budgetMax === opt.value}
                 onClick={() => setBudgetMax(opt.value)}
                 className={`h-9 rounded-full px-3 text-xs font-medium ${
                   budgetMax === opt.value
@@ -105,7 +109,7 @@ export function HeroSearch() {
               </button>
             ))}
           </div>
-        </label>
+        </div>
 
         <label className="block min-w-0">
           <span className="px-2 text-xs font-medium text-muted-foreground">

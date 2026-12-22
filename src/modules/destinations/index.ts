@@ -1,4 +1,8 @@
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { haversineKm } from "@/lib/utils";
+import { DEFAULT_PREFILTER_KM } from "@/lib/commute/matrix";
 import { slugify } from "@/lib/utils";
 import { cellFor } from "@/lib/geo/h3";
 import { autocompletePlaces, getPlaceDetails } from "@/lib/places";
@@ -90,16 +94,59 @@ export async function resolveDestination(placeId: string, label?: string) {
   };
 }
 
-export async function getSeoDestinations() {
+async function loadSeoDestinations() {
   return prisma.destination.findMany({
     where: { seoEnabled: true },
     orderBy: { popularity: "desc" },
   });
 }
 
-export async function getDestinationBySlug(slug: string) {
-  return prisma.destination.findUnique({ where: { slug } });
+export const getDestinationBySlug = cache(async (slug: string) => {
+  return prisma.destination.findUnique({
+    where: { slug },
+    include: { city: { select: { slug: true, name: true } } },
+  });
+});
+
+/** Published PGs within the default commute search radius of a point. */
+export const countPublishedNear = unstable_cache(async function countPublishedNear(latitude: number, longitude: number, radiusKm = DEFAULT_PREFILTER_KM) {
+  const latDelta = radiusKm / 111;
+  const lngDelta = radiusKm / (111 * Math.max(Math.cos((latitude * Math.PI) / 180), 0.01));
+  const rows = await prisma.property.findMany({
+    where: {
+      status: "PUBLISHED",
+      latitude: { gte: latitude - latDelta, lte: latitude + latDelta },
+      longitude: { gte: longitude - lngDelta, lte: longitude + lngDelta },
+    },
+    select: { latitude: true, longitude: true },
+  });
+  return rows.filter((row) => haversineKm(row.latitude, row.longitude, latitude, longitude) <= radiusKm).length;
+}, ["published-near-count"], { revalidate: 300 });
+
+/** SEO destinations that have at least one published PG nearby, for the sitemap. */
+async function loadIndexableDestinations() {
+  const [destinations, properties] = await Promise.all([
+    prisma.destination.findMany({
+      where: { seoEnabled: true },
+      orderBy: { popularity: "desc" },
+      select: { slug: true, name: true, latitude: true, longitude: true },
+    }),
+    prisma.property.findMany({
+      where: { status: "PUBLISHED" },
+      select: { latitude: true, longitude: true },
+    }),
+  ]);
+  return destinations.filter((dest) =>
+    properties.some(
+      (p) => haversineKm(p.latitude, p.longitude, dest.latitude, dest.longitude) <= DEFAULT_PREFILTER_KM,
+    ),
+  );
 }
+
+export const getSeoDestinations = unstable_cache(loadSeoDestinations, ["seo-destinations"], { revalidate: 300 });
+export const getIndexableDestinations = unstable_cache(loadIndexableDestinations, ["indexable-destinations"], {
+  revalidate: 300,
+});
 
 export async function ensureCustomDestination(lat: number, lng: number, label: string) {
   const slug = `pin-${cellFor(lat, lng)}`;

@@ -129,7 +129,7 @@ export async function MarketplaceHome() {
       <section className="container-pg py-6">
         <div className="flex items-end justify-between">
           <h2 className="text-xl font-semibold">Explore PGs</h2>
-          <Link href="/pgs" className="text-sm font-medium text-ink">
+          <Link href="/pgs" className="inline-flex min-h-11 items-center px-1 text-sm font-medium text-ink">
             See all
           </Link>
         </div>
@@ -146,7 +146,7 @@ export async function MarketplaceHome() {
           {[
             { icon: ShieldCheck, title: "Commute first", body: "See travel time and true monthly cost to your office or college." },
             { icon: Camera, title: "Real photos", body: "See the actual property before visiting." },
-            { icon: CheckCircle2, title: "Fresh availability", body: "Know when availability was last updated." },
+            { icon: CheckCircle2, title: "Availability dates", body: "See when each PG's availability was last confirmed by its owner." },
             { icon: IndianRupee, title: "Transparent pricing", body: "See rent, deposit and extra charges clearly." },
           ].map((item) => (
             <div key={item.title} className="rounded-[18px] bg-white p-5 shadow-card">
@@ -185,7 +185,7 @@ export async function MarketplaceHome() {
             <Button asChild>
               <Link href="/owners/register">List Your PG</Link>
             </Button>
-            <Link href="/owners" className="text-sm font-semibold text-ink">
+            <Link href="/owners" className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-ink">
               Learn more →
             </Link>
           </div>

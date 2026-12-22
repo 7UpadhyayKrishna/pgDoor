@@ -313,6 +313,7 @@ export async function listPublished(filters: {
   const [total, posts] = await Promise.all([
     prisma.blogPost.count({ where }),
     prisma.blogPost.findMany({
+      relationLoadStrategy: "join",
       where,
       include: postInclude,
       orderBy: { publishedAt: "desc" },
@@ -325,6 +326,7 @@ export async function listPublished(filters: {
 
 export async function listAllPublished() {
   return prisma.blogPost.findMany({
+    relationLoadStrategy: "join",
     where: { ...publishedWhere(), noindex: false },
     include: postInclude,
     orderBy: { publishedAt: "desc" },
@@ -333,6 +335,7 @@ export async function listAllPublished() {
 
 export async function relatedPosts(post: PostWithRelations, limit = 3) {
   const candidates = await prisma.blogPost.findMany({
+    relationLoadStrategy: "join",
     where: { ...publishedWhere(), id: { not: post.id } },
     include: postInclude,
     orderBy: { publishedAt: "desc" },
@@ -473,6 +476,7 @@ export async function editorOptions() {
     prisma.blogCategory.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.blogTag.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.city.findMany({
+      relationLoadStrategy: "join",
       where: { isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true, slug: true, areas: { orderBy: { name: "asc" }, select: { id: true, name: true, slug: true } } },
@@ -491,6 +495,7 @@ export async function postProperties(post: PostWithRelations, limit = 4) {
     : [];
   if (picked.length >= limit || (!post.targetAreaId && !post.targetCityId)) return picked.slice(0, limit);
   const nearby = await prisma.property.findMany({
+    relationLoadStrategy: "join",
     where: {
       status: "PUBLISHED",
       slug: { notIn: picked.map((p) => p.slug) },
@@ -506,6 +511,7 @@ export async function postProperties(post: PostWithRelations, limit = 4) {
 export async function searchPropertiesForEmbed(q: string) {
   const term = q.trim();
   return prisma.property.findMany({
+    relationLoadStrategy: "join",
     where: {
       status: "PUBLISHED",
       ...(term ? propertyTextWhere(term, []) : {}),

@@ -15,7 +15,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const title = category.seoTitle || `${category.name}: PG guides`;
   const description = category.metaDescription || category.description || `Guides about ${category.name.toLowerCase()} for PG tenants in Gurgaon and NCR.`;
   const url = `/blog/category/${category.slug}${n > 1 ? `?page=${n}` : ""}`;
-  return { title: n > 1 ? `${title} (page ${n})` : title, description, alternates: { canonical: url }, openGraph: { title, description, url } };
+  return { title: n > 1 ? `${title} (page ${n})` : title, description, alternates: { canonical: url }, openGraph: { title, description, url, images: ["/opengraph-image"] } };
 }
 
 export default async function BlogCategoryPage({ params, searchParams }: Props) {

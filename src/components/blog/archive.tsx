@@ -47,6 +47,10 @@ export function ArchivePage({
       />
       {extraJsonLd ? <JsonLd data={extraJsonLd} /> : null}
       <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground">
+        <Link href="/" className="hover:text-ink">
+          Home
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5" aria-hidden />
         <Link href="/blog" className="hover:text-ink">
           Guides
         </Link>
