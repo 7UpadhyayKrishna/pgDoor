@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireOwnerPage } from "@/lib/session";
 import { leadCounts } from "@/modules/leads";
 import { confirmAvailability } from "@/modules/inventory";
+import { ownerPerformance } from "@/modules/owner-insights";
 import { Button } from "@/components/ui/button";
 import { LAUNCH_DATE_LABEL } from "@/lib/launch";
 import { isPrelaunchForViewer } from "@/lib/launch-server";
@@ -27,6 +28,7 @@ export default async function OwnerDashboardPage() {
   }
   const ownerId = user.ownerProfileId;
   const prelaunch = await isPrelaunchForViewer();
+  const performance = await ownerPerformance(ownerId);
   const [properties, leads, counts] = await Promise.all([
     prisma.property.findMany({ where: { ownerId } }),
     prelaunch
@@ -125,6 +127,43 @@ export default async function OwnerDashboardPage() {
           <p className="mt-2 text-xs text-muted-foreground">
             Demand insights and rent comparisons are indications, not a recommendation to raise rent.
           </p>
+        </section>
+      ) : null}
+      {performance.length ? (
+        <section className="mt-6 rounded-[18px] bg-white p-4 shadow-card">
+          <h2 className="font-semibold">Performance of your PGs</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Enquiries, contact clicks, visits and nearby searches are from the last 30 days. Views are all-time.
+          </p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-2 pr-3 font-medium">PG</th>
+                  <th className="py-2 pr-3 font-medium">Views</th>
+                  <th className="py-2 pr-3 font-medium">Enquiries</th>
+                  <th className="py-2 pr-3 font-medium">Contact clicks</th>
+                  <th className="py-2 pr-3 font-medium">Visits</th>
+                  <th className="py-2 font-medium">Searches near this PG</th>
+                </tr>
+              </thead>
+              <tbody>
+                {performance.map((row) => (
+                  <tr key={row.propertyId} className="border-t border-border">
+                    <td className="py-2 pr-3">
+                      <span className="font-medium">{row.name}</span>
+                      <span className="block text-xs text-muted-foreground">{row.area}</span>
+                    </td>
+                    <td className="py-2 pr-3">{row.views}</td>
+                    <td className="py-2 pr-3">{row.enquiries}</td>
+                    <td className="py-2 pr-3">{row.contactClicks}</td>
+                    <td className="py-2 pr-3">{row.visits}</td>
+                    <td className="py-2">{row.localSearches}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       ) : null}
       {leads.length ? (

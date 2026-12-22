@@ -25,7 +25,14 @@ export default async function SavedPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">Your saved PGs</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Your saved PGs</h1>
+        {saved.length ? (
+          <Link href="/account/visit-plan" className="text-sm font-semibold text-primary">
+            Plan visits
+          </Link>
+        ) : null}
+      </div>
       {saved.length === 0 ? (
         <div className="mt-6 rounded-[24px] bg-primary-soft px-6 py-10 text-center">
           <p className="font-semibold">No saved PGs yet</p>

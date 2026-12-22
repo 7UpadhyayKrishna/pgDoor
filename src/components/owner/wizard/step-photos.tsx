@@ -5,6 +5,16 @@ import { Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, Star, Trash2 } f
 import { Button } from "@/components/ui/button";
 import { uploadPhoto } from "./upload";
 import type { StepProps } from "./step-basics";
+import { PHOTO_CATEGORIES } from "@/lib/photos";
+import { SHARING_TYPES } from "./draft";
+import { textInputClass } from "./fields";
+
+const SHARING_NAMES: Record<string, string> = {
+  SINGLE: "Single room",
+  DOUBLE: "Double sharing",
+  TRIPLE: "Triple sharing",
+  FOUR: "Four sharing",
+};
 
 const MAX_PHOTOS = 20;
 
@@ -14,7 +24,7 @@ const TIPS = [
   "Each room type, with the bed made",
   "Bathroom and washroom",
   "Kitchen or dining area",
-  "Building entrance from the street",
+  "Building entrance from the street (required)",
   "Common areas, terrace or balcony",
 ];
 
@@ -153,6 +163,26 @@ export function StepPhotos({
         </p>
       ) : null}
 
+      <label className="block">
+        <span className="text-sm font-medium text-ink">Tour video link (optional)</span>
+        <input
+          type="url"
+          inputMode="url"
+          className={`${textInputClass} mt-2`}
+          placeholder="https://…/walkthrough.mp4"
+          value={draft.tourVideoUrl ?? ""}
+          onChange={(e) => update({ tourVideoUrl: e.target.value })}
+        />
+        <span className="mt-1 block text-xs text-muted-foreground">
+          A direct link to a short video file, or a YouTube link to a walkthrough of the PG.
+        </span>
+        {errors.tourVideoUrl ? (
+          <span role="alert" className="mt-1 block text-sm text-destructive">
+            {errors.tourVideoUrl}
+          </span>
+        ) : null}
+      </label>
+
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {draft.photos.map((url, index) => (
           <li key={url} className="overflow-hidden rounded-[14px] border border-border bg-white">
@@ -164,6 +194,60 @@ export function StepPhotos({
                   <Star className="h-3 w-3 fill-primary text-primary" />
                   Cover
                 </span>
+              ) : null}
+            </div>
+            <div className="space-y-1 px-2 pt-2">
+              <label className="block">
+                <span className="sr-only">What photo {index + 1} shows</span>
+                <select
+                  className="h-10 w-full rounded-lg border border-input bg-white px-2 text-xs"
+                  value={draft.photoDetails?.[url]?.category ?? "OTHER"}
+                  onChange={(e) =>
+                    update({
+                      photoDetails: {
+                        ...draft.photoDetails,
+                        [url]: {
+                          category: e.target.value as (typeof PHOTO_CATEGORIES)[number]["value"],
+                          sharingType: draft.photoDetails?.[url]?.sharingType ?? "",
+                        },
+                      },
+                    })
+                  }
+                >
+                  <option value="OTHER">What does this show?</option>
+                  {PHOTO_CATEGORIES.filter((item) => item.value !== "OTHER").map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {draft.photoDetails?.[url]?.category === "BEDROOM" ? (
+                <label className="block">
+                  <span className="sr-only">Room type in photo {index + 1}</span>
+                  <select
+                    className="h-10 w-full rounded-lg border border-input bg-white px-2 text-xs"
+                    value={draft.photoDetails?.[url]?.sharingType ?? ""}
+                    onChange={(e) =>
+                      update({
+                        photoDetails: {
+                          ...draft.photoDetails,
+                          [url]: {
+                            category: "BEDROOM",
+                            sharingType: e.target.value as (typeof SHARING_TYPES)[number] | "",
+                          },
+                        },
+                      })
+                    }
+                  >
+                    <option value="">Room type</option>
+                    {SHARING_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {SHARING_NAMES[type]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               ) : null}
             </div>
             <div className="flex items-center justify-between px-1 py-1">

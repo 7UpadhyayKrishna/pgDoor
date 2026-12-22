@@ -4,6 +4,7 @@ import { EnquirySheet } from "@/components/listing/enquiry-dialog";
 import { NotifyButton } from "@/components/listing/notify-button";
 import { VisitSheet } from "@/components/listing/visit-sheet";
 import { formatInr } from "@/lib/format";
+import { PaymentSafetyNote } from "@/components/listing/verification-details";
 
 export function StickyCta({
   propertyId,
@@ -47,6 +48,7 @@ export function StickyCta({
             </>
           )}
         </div>
+        <PaymentSafetyNote />
       </section>
       <section
         aria-label={`Contact ${propertyName}`}
@@ -67,6 +69,9 @@ export function StickyCta({
             </>
           )}
         </div>
+        <p className="mt-1 text-[11px] leading-4 text-amber-900">
+          Don&apos;t pay a visiting fee or token amount before you visit.
+        </p>
       </section>
     </>
   );

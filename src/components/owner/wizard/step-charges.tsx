@@ -73,6 +73,17 @@ export function StepCharges({ draft, update, errors }: StepProps) {
             })
           }
         />
+        {!draft.foodIncluded ? (
+          <Field label="Optional food charge" optional hint="Per month, if tenants can pay extra for meals. Leave empty if you don't offer food.">
+            <NumberInput
+              prefix="₹"
+              suffix="/ month"
+              value={draft.foodCharge}
+              placeholder="0"
+              onChange={(foodCharge) => update({ foodCharge })}
+            />
+          </Field>
+        ) : null}
         {draft.foodIncluded ? (
           <>
             <Field label="Meals served" error={errors.meals}>
@@ -92,6 +103,35 @@ export function StepCharges({ draft, update, errors }: StepProps) {
             </div>
           </>
         ) : null}
+      </section>
+
+      <section className="space-y-4">
+        <h3 className="text-base font-semibold text-ink">Move-in and deposit refund</h3>
+        <Field label="One-time move-in charge" optional hint="Registration or other charge paid once when moving in. Leave empty if none.">
+          <NumberInput
+            prefix="₹"
+            value={draft.oneTimeCharge}
+            placeholder="0"
+            onChange={(oneTimeCharge) => update({ oneTimeCharge })}
+          />
+        </Field>
+        <Field label="Deposit returned within" optional hint="Days after the tenant moves out">
+          <NumberInput
+            suffix="days"
+            value={draft.depositRefundDays}
+            placeholder="e.g. 15"
+            onChange={(depositRefundDays) => update({ depositRefundDays })}
+          />
+        </Field>
+        <Field label="Deposit refund terms" optional hint="What can be deducted, such as unpaid rent or damage">
+          <textarea
+            className={`${textInputClass} min-h-24 py-2`}
+            maxLength={500}
+            value={draft.depositRefundTerms}
+            onChange={(e) => update({ depositRefundTerms: e.target.value })}
+            placeholder="e.g. Refunded after deducting unpaid bills and repair costs for damage caused by the tenant."
+          />
+        </Field>
       </section>
 
       <section className="space-y-4">

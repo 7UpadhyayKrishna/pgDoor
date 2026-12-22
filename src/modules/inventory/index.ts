@@ -6,6 +6,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { bedsPerSharing } from "@/lib/utils";
 import { minKnownDeposit } from "@/lib/format";
+import { monthlyCost } from "@/lib/monthly-cost";
 import { notifyWatchersIfReopened } from "@/modules/availability-watch";
 
 export type RoomSpec = {
@@ -117,14 +118,20 @@ export async function syncDenormalized(
 
   const before = await client.property.findUnique({
     where: { id: propertyId },
-    select: { availableBeds: true },
+    select: { availableBeds: true, maintenanceCharge: true, electricityNote: true },
   });
+  const rent = Number.isFinite(minRent) ? minRent : 0;
   const updated = await client.property.update({
     where: { id: propertyId },
     data: {
       totalBeds,
       availableBeds,
-      minRent: Number.isFinite(minRent) ? minRent : 0,
+      minRent: rent,
+      monthlyCost: monthlyCost({
+        rent,
+        maintenanceCharge: before?.maintenanceCharge,
+        electricityNote: before?.electricityNote,
+      }).total,
       minDeposit,
       availabilityUpdatedAt: new Date(),
     },

@@ -1,6 +1,7 @@
 import { searchFiltersSchema, searchProperties } from "@/modules/search";
 import { handleRouteError, jsonOk } from "@/lib/http";
 import { track, AnalyticsEvent } from "@/modules/analytics";
+import { recordSearchEvent } from "@/modules/owner-insights";
 
 export async function GET(request: Request) {
   try {
@@ -16,6 +17,14 @@ export async function GET(request: Request) {
       pgType: url.searchParams.get("pgType") ?? undefined,
       amenities: amenities.length ? amenities : undefined,
       food: url.searchParams.get("food") ?? undefined,
+      vegetarianFood: url.searchParams.get("vegetarianFood") ?? undefined,
+      nonVegetarianFood: url.searchParams.get("nonVegetarianFood") ?? undefined,
+      monthlyMax: url.searchParams.get("monthlyMax") ?? undefined,
+      lockInMax: url.searchParams.get("lockInMax") ?? undefined,
+      depositMax: url.searchParams.get("depositMax") ?? undefined,
+      noCurfew: url.searchParams.get("noCurfew") ?? undefined,
+      gateAfter: url.searchParams.get("gateAfter") ?? undefined,
+      verified: url.searchParams.get("verified") ?? undefined,
       availability: url.searchParams.get("availability") ?? undefined,
       availableFrom: url.searchParams.get("availableFrom") ?? undefined,
       sort: url.searchParams.get("sort") ?? undefined,
@@ -38,6 +47,7 @@ export async function GET(request: Request) {
     });
     const result = await searchProperties(parsed);
     await track(AnalyticsEvent.search, parsed);
+    await recordSearchEvent(parsed).catch(() => undefined);
     return jsonOk(result);
   } catch (error) {
     return handleRouteError(error);

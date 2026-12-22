@@ -12,6 +12,7 @@ import { removeCompare, useCompareItems } from "@/lib/compare-store";
 import { MEAL_LABEL, SHARING_LABEL, VERIFICATION_LABEL } from "@/lib/constants";
 import { distanceLine, googleDirectionsUrl, listingHref, type Origin } from "@/lib/directions";
 import { formatDeposit, formatGateTime, formatInr } from "@/lib/format";
+import { MIN_VERIFIED_REVIEWS } from "@/lib/reviews";
 import {
   DEALBREAKER_CAP,
   EMPTY_REQUIREMENTS,
@@ -463,12 +464,12 @@ function CompareTable({
     {
       label: "Rating",
       render: (pg) =>
-        pg.ratingAvg > 0 ? (
+        pg.ratingAvg > 0 && pg.reviewCount >= MIN_VERIFIED_REVIEWS ? (
           <span className="inline-flex items-center gap-1">
             <Star className="h-3.5 w-3.5 fill-ink" /> {pg.ratingAvg.toFixed(1)} ({pg.reviewCount})
           </span>
         ) : (
-          "No reviews yet"
+          `Rating shown after ${MIN_VERIFIED_REVIEWS} reviews from people who stayed`
         ),
     },
     {

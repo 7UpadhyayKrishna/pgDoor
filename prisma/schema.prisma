@@ -87,7 +87,22 @@ enum LeadStatus {
   NEW
   CONTACTED
   VISIT_SCHEDULED
+  JOINED
   CLOSED
+}
+
+enum PhotoCategory {
+  BEDROOM
+  BATHROOM
+  KITCHEN
+  ENTRANCE
+  COMMON
+  OTHER
+}
+
+enum PhotoSource {
+  OWNER
+  PGDOOR
 }
 
 enum LeadEventType {
@@ -316,9 +331,10 @@ model OwnerProfile {
   updatedAt          DateTime                @updatedAt
 
   user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  properties Property[]
-  leads      Lead[]
-  prospects  OwnerProspect[]
+  properties   Property[]
+  leads        Lead[]
+  prospects    OwnerProspect[]
+  savedReplies OwnerSavedReply[]
 }
 
 model City {
@@ -395,6 +411,8 @@ model Property {
   verificationLevel       VerificationLevel @default(UNVERIFIED)
   featured                Boolean           @default(false)
   minRent                 Int               @default(0)
+  /// Cheapest room rent plus maintenance and fixed electricity.
+  monthlyCost             Int               @default(0)
   /// Null when no room has a known deposit ("Ask owner"), never a stand-in 0.
   minDeposit              Int?
   availableBeds           Int               @default(0)
@@ -423,6 +441,13 @@ model Property {
   availabilityConfirmedAt DateTime          @default(now())
   moveInFrom              DateTime?
   verifiedAt              DateTime?
+  /// Optional food charge per month when meals are not included in rent.
+  foodCharge              Int?
+  /// One-time charge paid at move-in, such as registration.
+  oneTimeCharge           Int?
+  depositRefundDays       Int?
+  depositRefundTerms      String?           @db.Text
+  needsReview             Boolean           @default(false)
   publishedAt             DateTime?
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt
@@ -445,6 +470,8 @@ model Property {
   propertyPois          PropertyPoi[]
   availabilityWatches   AvailabilityWatch[]
   slugRedirects         PropertySlugRedirect[]
+  visitFeedback         VisitFeedback[]
+  searchEvents          SearchEvent[]
 
   @@index([cityId, status])
   @@index([areaId, status])
@@ -505,11 +532,13 @@ model Room {
 }
 
 model Bed {
-  id     String    @id @default(cuid())
-  roomId String
-  label  String
-  status BedStatus @default(AVAILABLE)
-  room   Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid())
+  roomId        String
+  label         String
+  status        BedStatus @default(AVAILABLE)
+  /// Date an occupied bed is expected to become free after notice.
+  availableFrom DateTime?
+  room          Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   @@index([status])
 }
@@ -532,16 +561,23 @@ model PropertyAmenity {
 }
 
 model Photo {
-  id           String   @id @default(cuid())
+  id           String           @id @default(cuid())
   propertyId   String
   url          String
   thumbnailUrl String?
   alt          String?
-  sortOrder    Int      @default(0)
+  sortOrder    Int              @default(0)
   width        Int?
   height       Int?
   mimeType     String?
-  property     Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  category     PhotoCategory    @default(OTHER)
+  sharingType  RoomSharingType?
+  source       PhotoSource      @default(OWNER)
+  /// Null for photos uploaded before upload dates were recorded.
+  uploadedAt   DateTime?
+  property     Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
 }
 
 model Lead {
@@ -591,6 +627,7 @@ model Visit {
   notes       String?
   createdAt   DateTime    @default(now())
   lead        Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  feedback    VisitFeedback?
 }
 
 model LeadEvent {
@@ -616,12 +653,64 @@ model Review {
   overall      Float
   comment      String?      @db.Text
   verifiedStay Boolean      @default(false)
+  /// Feedback from someone who visited but has no evidence of living there.
+  visitedOnly  Boolean      @default(false)
+  /// Whether the deposit was returned as agreed. Null when not answered.
+  depositReturned Boolean?
+  ownerReply   String?      @db.Text
+  ownerRepliedAt DateTime?
   createdAt    DateTime     @default(now())
   user         User         @relation(fields: [userId], references: [id])
   property     Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   scores       ReviewScore?
 
   @@unique([userId, propertyId])
+}
+
+model VisitFeedback {
+  id           String   @id @default(cuid())
+  visitId      String   @unique
+  userId       String
+  propertyId   String
+  matchedListing Boolean
+  priceMatched Boolean
+  wouldStay    Boolean
+  comment      String?  @db.Text
+  createdAt    DateTime @default(now())
+
+  visit    Visit    @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+}
+
+model OwnerSavedReply {
+  id        String   @id @default(cuid())
+  ownerId   String
+  title     String
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner OwnerProfile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+/// Search activity used to show owners demand near their PG.
+model SearchEvent {
+  id         String   @id @default(cuid())
+  propertyId String?
+  citySlug   String?
+  areaSlug   String?
+  destLat    Float?
+  destLng    Float?
+  createdAt  DateTime @default(now())
+
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([citySlug, areaSlug])
 }
 
 model ReviewScore {

@@ -21,7 +21,13 @@ import {
   formatMeals,
 } from "@/lib/constants";
 import { formatDeposit, formatGateTime, formatInr, formatUpdatedAt } from "@/lib/format";
-import { googleMapsPlaceUrl, mapsEmbedUrl } from "@/lib/maps";
+import { googleMapsPlaceUrl, googleStreetViewUrl, mapsEmbedUrl } from "@/lib/maps";
+import { VerificationDetails } from "@/components/listing/verification-details";
+import { CostBreakdown } from "@/components/listing/cost-breakdown";
+import { VisitChecklist } from "@/components/listing/visit-checklist";
+import { ListingReviews } from "@/components/listing/listing-reviews";
+import { monthlyCost } from "@/lib/monthly-cost";
+import { MIN_VERIFIED_REVIEWS } from "@/lib/reviews";
 import { parseCommuteMode, ALL_DETAIL_MODES } from "@/lib/commute/modes";
 import { fillCommuteQuotes } from "@/modules/commute";
 import { nearbyForProperty } from "@/modules/pois";
@@ -41,6 +47,7 @@ import { describeListing, listingJsonLd } from "@/lib/listing-seo";
 import { STALE_AVAILABILITY_DAYS } from "@/lib/constants";
 import { PgCard } from "@/components/search/pg-card";
 import { notFound, permanentRedirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -123,7 +130,7 @@ export default async function PgDetailPage({
     Date.now() - new Date(property.availabilityConfirmedAt).getTime() >
     STALE_AVAILABILITY_DAYS * 24 * 60 * 60 * 1000;
   const generatedDescription = describeListing(property);
-  const [nearby, essentials, commuteProfile, similar] = await Promise.all([
+  const [nearby, essentials, commuteProfile, similar, upcomingVacancies] = await Promise.all([
     getNearbyForArea(property.areaId),
     nearbyForProperty(property.id, property.latitude, property.longitude),
     origin
@@ -139,6 +146,19 @@ export default async function PgDetailPage({
         ).then((map) => map.get(property.id) ?? null)
       : Promise.resolve(null),
     full ? getSimilarOpen(property).catch(() => []) : Promise.resolve([]),
+    prisma.bed.findMany({
+      where: {
+        room: { propertyId: property.id },
+        status: { not: "AVAILABLE" },
+        availableFrom: { gte: new Date() },
+      },
+      select: {
+        availableFrom: true,
+        room: { select: { roomType: { select: { sharingType: true } } } },
+      },
+      orderBy: { availableFrom: "asc" },
+      take: 5,
+    }),
   ]);
 
   // roomTypes come cheapest-first, so this is the room whose rent the hero shows.
@@ -148,7 +168,6 @@ export default async function PgDetailPage({
     (a, b) => SHARING_ORDER.indexOf(a.sharingType) - SHARING_ORDER.indexOf(b.sharingType),
   );
   const publiclyVerified = PUBLIC_VERIFIED_LEVELS.includes(property.verificationLevel);
-  const scores = property.reviews[0]?.scores;
   const foodType = [property.vegetarianFood && "Veg", property.nonVegetarianFood && "Non-veg"]
     .filter(Boolean)
     .join(" & ");
@@ -254,10 +273,14 @@ export default async function PgDetailPage({
             safety={property.safetyScore}
             safetyBreakdown={property.safetyBreakdown}
           />
-          {property.ratingAvg > 0 ? (
+          {property.reviews.filter((review) => review.verifiedStay).length >= MIN_VERIFIED_REVIEWS ? (
             <p className="mt-2 flex items-center gap-1 font-medium">
               <Star className="h-4 w-4 fill-ink" />
-              {property.ratingAvg.toFixed(1)} · {property.reviewCount} reviews
+              {(
+                property.reviews.filter((review) => review.verifiedStay).reduce((sum, review) => sum + review.overall, 0) /
+                property.reviews.filter((review) => review.verifiedStay).length
+              ).toFixed(1)}{" "}
+              · {property.reviews.filter((review) => review.verifiedStay).length} verified-stay reviews
             </p>
           ) : null}
           {publiclyVerified ? (
@@ -265,6 +288,7 @@ export default async function PgDetailPage({
               ✓ Verified by pgDoor
             </Badge>
           ) : null}
+          <VerificationDetails checks={property.verificationChecks} />
 
           <p className="mt-6 text-2xl font-bold text-ink sm:text-3xl">
             {formatInr(property.minRent)}
@@ -272,6 +296,18 @@ export default async function PgDetailPage({
           </p>
           {primaryRoom ? (
             <p className="mt-1 text-sm text-muted-foreground">{SHARING_LABEL[primaryRoom.sharingType]}</p>
+          ) : null}
+          {primaryRoom ? (
+            <p className="mt-1 text-sm font-medium text-ink">
+              Estimated monthly cost{" "}
+              {formatInr(
+                monthlyCost({
+                  rent: primaryRoom.rent,
+                  maintenanceCharge: property.maintenanceCharge,
+                  electricityNote: property.electricityNote,
+                }).total,
+              )}
+            </p>
           ) : null}
 
           <dl className="mt-4 space-y-2 text-sm text-ink">
@@ -325,6 +361,23 @@ export default async function PgDetailPage({
                 ? `Availability last confirmed ${formatUpdatedAt(property.availabilityConfirmedAt)}. Ask the owner for current availability.`
                 : `Updated ${formatUpdatedAt(property.availabilityConfirmedAt)}`}
             </p>
+            {upcomingVacancies.length ? (
+              <p className="mt-2 text-sm">
+                Upcoming vacancies:{" "}
+                <span className="font-semibold">
+                  {upcomingVacancies
+                    .map(
+                      (bed) =>
+                        `${SHARING_LABEL[bed.room.roomType.sharingType]} from ${bed.availableFrom!.toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          timeZone: "Asia/Kolkata",
+                        })}`,
+                    )
+                    .join(", ")}
+                </span>
+              </p>
+            ) : null}
             {property.moveInFrom ? (
               <p className="mt-2 text-sm">
                 Move-in from{" "}
@@ -371,6 +424,21 @@ export default async function PgDetailPage({
               </ul>
             </section>
           ) : null}
+
+          <CostBreakdown
+            rooms={roomsInOrder.map((rt) => ({
+              label: SHARING_LABEL[rt.sharingType],
+              rent: rt.rent,
+              deposit: rt.deposit,
+            }))}
+            maintenanceCharge={property.maintenanceCharge}
+            electricityNote={property.electricityNote}
+            foodIncluded={property.foodIncluded}
+            foodCharge={property.foodCharge}
+            oneTimeCharge={property.oneTimeCharge}
+            depositRefundDays={property.depositRefundDays}
+            depositRefundTerms={property.depositRefundTerms}
+          />
 
           <section className="mt-8">
             <h2 className="text-lg font-semibold">Amenities</h2>
@@ -421,51 +489,53 @@ export default async function PgDetailPage({
                 <p className="min-w-0 text-muted-foreground">
                   {property.address || `${property.area.name}, ${property.city.name}`}
                 </p>
-                <a
-                  href={googleMapsPlaceUrl(property.latitude, property.longitude)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 font-medium text-primary hover:underline"
-                >
-                  Open in Google Maps
-                </a>
+                <div className="flex shrink-0 gap-4">
+                  <a
+                    href={googleStreetViewUrl(property.latitude, property.longitude)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary hover:underline"
+                  >
+                    Street View
+                  </a>
+                  <a
+                    href={googleMapsPlaceUrl(property.latitude, property.longitude)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary hover:underline"
+                  >
+                    Open in Google Maps
+                  </a>
+                </div>
               </div>
             </div>
           </section>
 
-          {property.reviews.length ? (
-            <section className="mt-8">
-              <h2 className="text-2xl font-bold sm:text-3xl">{property.ratingAvg.toFixed(1)}</h2>
-              <p className="text-sm text-muted-foreground">{property.reviewCount} reviews</p>
-              {scores ? (
-                <ul className="mt-4 space-y-2 text-sm">
-                  {(
-                    [
-                      ["Cleanliness", scores.cleanliness],
-                      ["Food", scores.food],
-                      ["Location", scores.location],
-                      ["Management", scores.management],
-                      ["Value", scores.value],
-                      ["Commute", scores.commute],
-                      ["Safety", scores.safety],
-                      ["Owner", scores.owner],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <li key={label} className="flex items-center gap-3">
-                      <span className="w-24 shrink-0 sm:w-28">{label}</span>
-                      <div className="h-1.5 min-w-0 flex-1 rounded-full bg-canvas">
-                        <div
-                          className="h-1.5 rounded-full bg-ink"
-                          style={{ width: `${(value / 5) * 100}%` }}
-                        />
-                      </div>
-                      <span className="w-8 shrink-0 text-right">{value.toFixed(1)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          ) : null}
+          <VisitChecklist />
+
+          <ListingReviews
+            propertyId={property.id}
+            reviews={property.reviews.map((review) => ({
+              id: review.id,
+              overall: review.overall,
+              comment: review.comment,
+              verifiedStay: review.verifiedStay,
+              visitedOnly: review.visitedOnly,
+              depositReturned: review.depositReturned,
+              ownerReply: review.ownerReply,
+              createdAt: review.createdAt.toISOString(),
+              author: review.user.name,
+              scores: review.scores
+                ? {
+                    Cleanliness: review.scores.cleanliness,
+                    Food: review.scores.food,
+                    Location: review.scores.location,
+                    Management: review.scores.management,
+                    Value: review.scores.value,
+                  }
+                : null,
+            }))}
+          />
 
           {similar.length ? (
             <section className="mt-8">

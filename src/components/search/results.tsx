@@ -8,6 +8,7 @@ import { PreferredLocation } from "@/components/search/preferred-location";
 import { SaveSearchButton } from "@/components/search/save-search-button";
 import { ExploreShell } from "@/components/search/explore-shell";
 import { searchFiltersSchema, searchProperties } from "@/modules/search";
+import { recordSearchEvent } from "@/modules/owner-insights";
 import { getAreaBySlugs, getNearbyForArea } from "@/modules/locations";
 import { Button } from "@/components/ui/button";
 import { PgCardSkeleton } from "@/components/search/pg-card-skeleton";
@@ -61,6 +62,14 @@ export async function SearchResults({
     sort: blank(raw.sort),
     page: blank(raw.page),
     food: blank(raw.food),
+    vegetarianFood: blank(raw.vegetarianFood),
+    nonVegetarianFood: blank(raw.nonVegetarianFood),
+    monthlyMax: blank(raw.monthlyMax),
+    lockInMax: blank(raw.lockInMax),
+    depositMax: blank(raw.depositMax),
+    noCurfew: blank(raw.noCurfew),
+    gateAfter: blank(raw.gateAfter),
+    verified: blank(raw.verified),
     destLat: blank(raw.destLat),
     destLng: blank(raw.destLng),
     destLabel: blank(raw.destLabel),
@@ -78,6 +87,8 @@ export async function SearchResults({
     near: blank(raw.near),
   });
   const filters = parsed.success ? parsed.data : { city, area, q };
+
+  void recordSearchEvent(filters).catch(() => undefined);
 
   const [search, nearby] = await Promise.all([
     searchProperties(filters),

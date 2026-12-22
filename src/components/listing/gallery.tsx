@@ -4,10 +4,57 @@ import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
+import { formatPhotoDate, photoCategoryLabel } from "@/lib/photos";
 
-function photoAlt(photo: { alt?: string | null }, name: string, index: number, total: number) {
-  const base = photo.alt && photo.alt !== name ? photo.alt : name;
+type GalleryPhoto = {
+  url: string;
+  alt?: string | null;
+  category?: string | null;
+  sharingType?: string | null;
+  source?: string | null;
+  uploadedAt?: Date | string | null;
+};
+
+function photoAlt(photo: GalleryPhoto, name: string, index: number, total: number) {
+  const label = photo.category && photo.category !== "OTHER" ? photoCategoryLabel(photo.category, photo.sharingType) : null;
+  const base = label ?? (photo.alt && photo.alt !== name ? photo.alt : name);
   return total > 1 ? `${base}, photo ${index + 1} of ${total}` : base;
+}
+
+function youtubeEmbedUrl(url: string) {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\.|^m\./, "");
+    let id: string | null = null;
+    if (host === "youtu.be") id = parsed.pathname.slice(1).split("/")[0];
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      id = parsed.searchParams.get("v") ?? parsed.pathname.match(/^\/(?:embed|shorts)\/([^/?]+)/)?.[1] ?? null;
+    }
+    return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+  } catch {
+    return null;
+  }
+}
+
+function PhotoCaption({ photo }: { photo: GalleryPhoto }) {
+  const labelled = photo.category && photo.category !== "OTHER";
+  return (
+    <span className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[70%] flex-wrap gap-1">
+      {labelled ? (
+        <span className="rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-ink">
+          {photoCategoryLabel(photo.category, photo.sharingType)}
+        </span>
+      ) : null}
+      {photo.source === "PGDOOR" ? (
+        <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-white">
+          Taken by pgDoor
+        </span>
+      ) : null}
+      <span className="rounded-full bg-ink/70 px-2.5 py-1 text-xs font-medium text-white">
+        {formatPhotoDate(photo.uploadedAt)}
+      </span>
+    </span>
+  );
 }
 
 export function Gallery({
@@ -16,7 +63,7 @@ export function Gallery({
   tourVideoUrl,
   tourThumbnailUrl,
 }: {
-  photos: { url: string; alt?: string | null }[];
+  photos: GalleryPhoto[];
   name: string;
   tourVideoUrl?: string | null;
   tourThumbnailUrl?: string | null;
@@ -89,6 +136,7 @@ export function Gallery({
           aria-label="Open photo gallery"
         >
           <Image src={main.url} alt={mainAlt} fill className="object-cover" priority sizes="100vw" quality={70} />
+          <PhotoCaption photo={main} />
         </button>
         <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full bg-ink/70 px-3 py-1 text-xs font-medium text-white">
           {active + 1} / {total}
@@ -122,13 +170,18 @@ export function Gallery({
             />
           </button>
           {arrows("sm")}
-          <button
-            type="button"
-            onClick={() => setLightbox(true)}
-            className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-card hover:bg-white"
-          >
-            <Expand className="h-3.5 w-3.5" /> View all {total} photos
-          </button>
+          <div className="absolute bottom-3 left-3 z-10 flex max-w-[75%] flex-col items-start gap-1">
+            <div className="relative flex flex-wrap gap-1 [&_span]:static">
+              <PhotoCaption photo={main} />
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightbox(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-card hover:bg-white"
+            >
+              <Expand className="h-3.5 w-3.5" /> View all {total} photos
+            </button>
+          </div>
           <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-ink/70 px-3 py-1 text-xs font-medium text-white">
             {active + 1} / {total}
           </span>
@@ -170,6 +223,11 @@ export function Gallery({
             <div className="flex items-center justify-between text-white">
               <DialogPrimitive.Title className="text-sm font-medium">
                 {name} · {active + 1} / {total}
+                {main.category && main.category !== "OTHER"
+                  ? ` · ${photoCategoryLabel(main.category, main.sharingType)}`
+                  : ""}
+                {main.source === "PGDOOR" ? " · Taken by pgDoor" : ""}
+                {` · ${formatPhotoDate(main.uploadedAt)}`}
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="sr-only">
                 Use the arrow keys or buttons to move between photos.
@@ -205,14 +263,25 @@ export function Gallery({
 
       {tourVideoUrl ? (
         <details className="mt-3 rounded-[18px] bg-white p-3 shadow-card">
-          <summary className="cursor-pointer text-sm font-semibold">Virtual tour (60s max)</summary>
-          <video
-            className="mt-3 w-full rounded-xl"
-            controls
-            preload="none"
-            poster={tourThumbnailUrl ?? undefined}
-            src={tourVideoUrl}
-          />
+          <summary className="cursor-pointer text-sm font-semibold">Video tour</summary>
+          {youtubeEmbedUrl(tourVideoUrl) ? (
+            <iframe
+              className="mt-3 aspect-video w-full rounded-xl"
+              src={youtubeEmbedUrl(tourVideoUrl)!}
+              title={`Video tour of ${name}`}
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              loading="lazy"
+            />
+          ) : (
+            <video
+              className="mt-3 w-full rounded-xl"
+              controls
+              preload="none"
+              poster={tourThumbnailUrl ?? undefined}
+              src={tourVideoUrl}
+            />
+          )}
         </details>
       ) : null}
     </div>

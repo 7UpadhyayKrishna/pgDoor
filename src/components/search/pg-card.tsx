@@ -15,6 +15,7 @@ import {
 import { toggleCompare, useCompareItems } from "@/lib/compare-store";
 import { distanceLine, googleDirectionsUrl, listingHref, type Origin } from "@/lib/directions";
 import { formatInr, formatUpdatedAt } from "@/lib/format";
+import { MIN_VERIFIED_REVIEWS } from "@/lib/reviews";
 import { PG_TYPE_COLOR } from "@/lib/pg-type-colors";
 import { cn } from "@/lib/utils";
 import type { toPublicCard } from "@/modules/search";
@@ -122,6 +123,11 @@ export function PgCard({
             {sharing ? ` · ${SHARING_LABEL[sharing].replace(" Sharing", "")}` : ""}
             {property.foodIncluded ? " · Food included" : ""}
           </p>
+          {property.monthlyCost != null && property.monthlyCost > rent ? (
+            <p className="text-sm text-muted-foreground">
+              Monthly cost about {formatInr(property.monthlyCost)}
+            </p>
+          ) : null}
           {property.commute?.trueMonthlyCost ? (
             <p className="text-sm font-medium text-ink">
               True cost {formatInr(property.commute.trueMonthlyCost)}/month
@@ -143,7 +149,7 @@ export function PgCard({
               ) : null}
             </p>
           ) : null}
-          {property.ratingAvg > 0 ? (
+          {property.ratingAvg > 0 && property.reviewCount >= MIN_VERIFIED_REVIEWS ? (
             <p className="flex items-center gap-1 text-sm text-ink">
               <Star className="h-3.5 w-3.5 fill-ink text-ink" />
               {property.ratingAvg.toFixed(1)} · {property.reviewCount} reviews

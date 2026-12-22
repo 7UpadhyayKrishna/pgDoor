@@ -1,6 +1,7 @@
 import { PG_TYPE_LABEL, SHARING_LABEL, SHARING_ORDER } from "@/lib/constants";
 import { formatInr } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
+import { MIN_VERIFIED_REVIEWS } from "@/lib/reviews";
 
 type ListingFacts = {
   name: string;
@@ -117,7 +118,7 @@ export function listingJsonLd(property: ListingFacts) {
       : undefined,
     makesOffer: offers.length ? offers : undefined,
     aggregateRating:
-      property.reviewCount > 0 && property.ratingAvg > 0
+      property.reviewCount >= MIN_VERIFIED_REVIEWS && property.ratingAvg > 0
         ? {
             "@type": "AggregateRating",
             ratingValue: property.ratingAvg,

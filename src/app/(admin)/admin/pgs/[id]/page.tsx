@@ -17,6 +17,7 @@ import {
 } from "@/modules/verification";
 import { Button } from "@/components/ui/button";
 import { VerificationChecklist, type ChecklistItem } from "@/components/admin/verification-checklist";
+import { PhotoLabels } from "@/components/admin/photo-labels";
 import { ResetPasswordButton } from "@/components/admin/reset-password-button";
 
 export const dynamic = "force-dynamic";
@@ -167,6 +168,22 @@ export default async function AdminPgDetailPage({ params }: { params: Promise<{ 
           <p className="mt-3 text-sm text-amber-700">No photos uploaded.</p>
         )}
       </section>
+
+      <PhotoLabels
+        propertyId={pg.id}
+        photos={pg.photos.map((photo) => ({
+          id: photo.id,
+          url: photo.url,
+          category: photo.category,
+          sharingType: photo.sharingType,
+          source: photo.source,
+        }))}
+      />
+      {pg.needsReview ? (
+        <p className="rounded-[18px] bg-amber-50 p-4 text-sm text-amber-900">
+          Visitors reported that this PG or its price did not match the listing. Review it before keeping it live.
+        </p>
+      ) : null}
 
       <section className="rounded-[18px] bg-white p-4 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2">

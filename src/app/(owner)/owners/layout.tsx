@@ -9,6 +9,8 @@ const links = [
   { href: "/owners/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/owners/properties", label: "Properties", icon: Building2 },
   { href: "/owners/leads", label: "Leads", icon: MessageSquare },
+  { href: "/owners/visits", label: "Visits", icon: CalendarCheck },
+  { href: "/owners/reviews", label: "Reviews", icon: MessageSquare },
   { href: "/owners/availability", label: "Availability", icon: CalendarCheck },
   { href: "/owners/change-password", label: "Password", icon: KeyRound },
 ];

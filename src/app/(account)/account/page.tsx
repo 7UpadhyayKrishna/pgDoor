@@ -16,6 +16,7 @@ export default async function AccountPage() {
           ["/alerts", "Saved searches & alerts"],
           ["/account/enquiries", "My enquiries"],
           ["/account/visits", "My visits"],
+          ["/account/visit-plan", "Plan PG visits"],
           ["/pgs", "Recently viewed"],
           ["/help", "Help"],
         ].map(([href, label]) => (

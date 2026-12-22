@@ -9,7 +9,9 @@ import { formatInr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LAUNCH_DATE_SHORT } from "@/lib/launch";
 import { isPrelaunchForViewer } from "@/lib/launch-server";
-import { completeness, propertyToDraft } from "@/components/owner/wizard/draft";
+import { completeness, missingListingItems, propertyToDraft } from "@/components/owner/wizard/draft";
+import { siteUrl } from "@/lib/site";
+import { SHARING_LABEL } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -73,9 +75,18 @@ export default async function OwnerPropertiesPage({
         {properties.map((p) => {
           const badge = statusBadge(p.status, prelaunch);
           const cover = p.photos[0]?.url;
-          const score = completeness(
-            propertyToDraft({ ...p, roomTypes: p.roomTypes.map((rt) => ({ ...rt, rooms: [] })) }),
-          );
+          const draft = propertyToDraft({ ...p, roomTypes: p.roomTypes.map((rt) => ({ ...rt, rooms: [] })) });
+          const score = completeness(draft);
+          const missing = missingListingItems(draft);
+          const vacancyText = [
+            `${p.name} · ${p.area.name}, ${p.city.name}`,
+            ...(cover ? [`Photo: ${cover.startsWith("http") ? cover : `${siteUrl()}${cover}`}`] : []),
+            `${p.availableBeds} of ${p.totalBeds} beds free`,
+            p.roomTypes
+              .map((room) => `${SHARING_LABEL[room.sharingType]} ${formatInr(room.rent)} (${room.availableBeds} free)`)
+              .join(", "),
+            `${siteUrl()}/pg/${p.slug}`,
+          ].join("\n");
           return (
             <li key={p.id} className="overflow-hidden rounded-[18px] bg-white shadow-card">
               <div className="relative aspect-[16/9] bg-canvas">
@@ -120,7 +131,21 @@ export default async function OwnerPropertiesPage({
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-canvas">
                     <div className="h-full rounded-full bg-primary" style={{ width: `${score}%` }} />
                   </div>
+                  {missing.length ? (
+                    <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
+                      {missing.map((item) => (
+                        <li key={item}>Missing: {item}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs text-green-700">All key details are filled in.</p>
+                  )}
                 </div>
+                <Button asChild variant="outline" className="mt-3 w-full">
+                  <a href={`https://wa.me/?text=${encodeURIComponent(vacancyText)}`} target="_blank" rel="noopener noreferrer">
+                    Share vacancy on WhatsApp
+                  </a>
+                </Button>
                 <Button asChild variant="outline" className="mt-4 w-full">
                   <Link href={`/owners/properties/${p.id}/edit`}>
                     <Pencil className="h-4 w-4" />

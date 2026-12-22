@@ -46,7 +46,9 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/owners/dashboard") ||
     pathname.startsWith("/owners/properties") ||
     pathname.startsWith("/owners/leads") ||
-    pathname.startsWith("/owners/availability");
+    pathname.startsWith("/owners/availability") ||
+    pathname.startsWith("/owners/visits") ||
+    pathname.startsWith("/owners/reviews");
 
   if (ownerApp && !auth) {
     const url = request.nextUrl.clone();

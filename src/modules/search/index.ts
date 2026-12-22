@@ -30,7 +30,6 @@ import {
   rankProperties,
   type PropertyCommute,
 } from "@/modules/commute";
-
 export const searchFiltersSchema = z.object({
   city: z.string().optional(),
   area: z.string().optional(),
@@ -42,6 +41,13 @@ export const searchFiltersSchema = z.object({
   amenities: z.array(z.string()).optional(),
   food: z.enum(["true", "false"]).optional(),
   vegetarianFood: z.enum(["true", "false"]).optional(),
+  nonVegetarianFood: z.enum(["true", "false"]).optional(),
+  monthlyMax: z.coerce.number().optional(),
+  lockInMax: z.coerce.number().int().min(0).optional(),
+  depositMax: z.coerce.number().int().min(0).optional(),
+  noCurfew: z.enum(["true", "false"]).optional(),
+  gateAfter: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  verified: z.enum(["true", "false"]).optional(),
   smokingAllowed: z.enum(["true", "false"]).optional(),
   visitorsAllowed: z.enum(["true", "false"]).optional(),
   cookingAllowed: z.enum(["true", "false"]).optional(),
@@ -57,6 +63,7 @@ export const searchFiltersSchema = z.object({
       "freshness",
       "commute",
       "true_cost",
+      "monthly_cost",
     ])
     .optional(),
   page: z.coerce.number().int().min(1).optional(),
@@ -244,6 +251,7 @@ export function toPublicCard(
     latitude: number;
     longitude: number;
     minRent: number;
+    monthlyCost?: number;
     minDeposit: number | null;
     availableBeds: number;
     totalBeds: number;
@@ -282,6 +290,7 @@ export function toPublicCard(
     latitude: property.latitude,
     longitude: property.longitude,
     minRent: property.minRent,
+    monthlyCost: property.monthlyCost ?? null,
     minDeposit: property.minDeposit,
     availableBeds: property.availableBeds,
     totalBeds: property.totalBeds,
@@ -369,6 +378,37 @@ function applyNonGeoFilters(
   }
   if (filters.food === "true") where.foodIncluded = true;
   if (filters.vegetarianFood === "true") where.vegetarianFood = true;
+  if (filters.nonVegetarianFood === "true") where.nonVegetarianFood = true;
+  if (filters.lockInMax != null) {
+    where.AND = (where.AND as Prisma.PropertyWhereInput[] | undefined) ?? [];
+    (where.AND as Prisma.PropertyWhereInput[]).push({
+      OR: [{ lockInMonths: null }, { lockInMonths: { lte: filters.lockInMax } }],
+    });
+  }
+  if (filters.depositMax != null) {
+    where.minDeposit = { lte: filters.depositMax };
+  }
+  if (filters.noCurfew === "true") {
+    where.AND = (where.AND as Prisma.PropertyWhereInput[] | undefined) ?? [];
+    (where.AND as Prisma.PropertyWhereInput[]).push({
+      OR: [{ gateClosingTime: null }, { gateClosingTime: "" }],
+    });
+  } else if (filters.gateAfter) {
+    where.AND = (where.AND as Prisma.PropertyWhereInput[] | undefined) ?? [];
+    (where.AND as Prisma.PropertyWhereInput[]).push({
+      OR: [
+        { gateClosingTime: null },
+        { gateClosingTime: "" },
+        { gateClosingTime: { gte: filters.gateAfter } },
+      ],
+    });
+  }
+  if (filters.monthlyMax != null) {
+    where.monthlyCost = { lte: filters.monthlyMax };
+  }
+  if (filters.verified === "true") {
+    where.verificationLevel = { in: ["PROPERTY_VERIFIED", "PGDOOR_VERIFIED"] };
+  }
   if (filters.smokingAllowed === "true") where.smokingAllowed = true;
   if (filters.visitorsAllowed === "true") where.visitorsAllowed = true;
   if (filters.cookingAllowed === "true") where.cookingAllowed = true;
@@ -515,6 +555,7 @@ async function searchPropertiesUncached(filters: SearchFilters) {
   if (filters.sort === "rating") orderBy = [{ ratingAvg: "desc" }];
   if (filters.sort === "newest") orderBy = [{ publishedAt: "desc" }];
   if (filters.sort === "freshness") orderBy = [{ availabilityConfirmedAt: "desc" }];
+  if (filters.sort === "monthly_cost") orderBy = [{ monthlyCost: "asc" }];
 
   if (useAreaRelevance) {
     const rows = await prisma.property.findMany({
@@ -619,6 +660,13 @@ async function searchPropertiesUncached(filters: SearchFilters) {
           );
         }
       }
+    } else if (sortMode === "monthly_cost") {
+      const costs = await prisma.property.findMany({
+        where: { id: { in: enriched.map((item) => item.row.id) } },
+        select: { id: true, monthlyCost: true },
+      });
+      const byId = new Map(costs.map((row) => [row.id, row.monthlyCost]));
+      enriched.sort((a, b) => (byId.get(a.row.id) ?? a.row.minRent) - (byId.get(b.row.id) ?? b.row.minRent));
     } else if (sortMode === "rent") {
       enriched.sort((a, b) => a.row.minRent - b.row.minRent);
     } else if (sortMode === "rent_desc") {
@@ -740,7 +788,7 @@ async function getPublishedBySlugUncached(slug: string) {
       reviews: {
         include: { scores: true, user: { select: { name: true } } },
         orderBy: { createdAt: "desc" },
-        take: 10,
+        take: 50,
       },
       verificationChecks: true,
     },
@@ -908,7 +956,43 @@ export const createPropertySchema = z.object({
     .array(z.string().min(1))
     .min(1, "Add at least one photo")
     .max(MAX_PHOTOS, `You can add up to ${MAX_PHOTOS} photos`),
+  photoDetails: z
+    .array(
+      z.object({
+        url: z.string().min(1),
+        category: z.enum(["BEDROOM", "BATHROOM", "KITCHEN", "ENTRANCE", "COMMON", "OTHER"]).default("OTHER"),
+        sharingType: z.enum(["SINGLE", "DOUBLE", "TRIPLE", "FOUR"]).nullable().optional(),
+      }),
+    )
+    .max(MAX_PHOTOS)
+    .optional(),
+  foodCharge: z.number().int().nonnegative().nullable().optional(),
+  oneTimeCharge: z.number().int().nonnegative().nullable().optional(),
+  depositRefundDays: z.number().int().min(0).max(180).nullable().optional(),
+  depositRefundTerms: z.string().trim().max(500).optional(),
+  tourVideoUrl: z
+    .string()
+    .trim()
+    .url("Enter a valid video link")
+    .max(500)
+    .optional()
+    .or(z.literal("")),
 });
+
+function photoDetailFor(input: ListingInput, url: string) {
+  const detail = input.photoDetails?.find((item) => item.url === url);
+  return {
+    category: detail?.category ?? ("OTHER" as const),
+    sharingType: detail?.category === "BEDROOM" ? (detail.sharingType ?? null) : null,
+  };
+}
+
+function assertEntrancePhoto(input: ListingInput) {
+  const hasEntrance = input.photoUrls.some((url) => photoDetailFor(input, url).category === "ENTRANCE");
+  if (!hasEntrance) {
+    throw new HttpError(400, "Label at least one photo as “Entrance from the street” so tenants can recognise the building.");
+  }
+}
 
 export type ListingInput = z.infer<typeof createPropertySchema>;
 
@@ -956,6 +1040,11 @@ function listingFields(input: ListingInput) {
     contactName: input.contactName || null,
     contactPhone: input.contactPhone || null,
     otherAmenities: input.otherAmenities || null,
+    foodCharge: input.foodCharge ?? null,
+    oneTimeCharge: input.oneTimeCharge ?? null,
+    depositRefundDays: input.depositRefundDays ?? null,
+    depositRefundTerms: input.depositRefundTerms || null,
+    ...(input.tourVideoUrl !== undefined ? { tourVideoUrl: input.tourVideoUrl || null } : {}),
   };
 }
 
@@ -968,6 +1057,7 @@ async function amenityIds(slugs: string[]) {
 export async function createListing(ownerProfileId: string, input: ListingInput) {
   const { city, area } = await resolveLocation(input);
   assertPhotoUrls(input.photoUrls);
+  assertEntrancePhoto(input);
 
   const slug = await uniqueSlug(input.name, area.name, city.name);
   const amenities = await amenityIds(input.amenitySlugs);
@@ -989,6 +1079,8 @@ export async function createListing(ownerProfileId: string, input: ListingInput)
             url,
             sortOrder: index,
             alt: input.name,
+            ...photoDetailFor(input, url),
+            uploadedAt: new Date(),
           })),
         },
       },
@@ -1035,6 +1127,7 @@ export async function updateListing(
     input.photoUrls,
     existing.photos.map((photo) => photo.url),
   );
+  assertEntrancePhoto(input);
   const amenities = await amenityIds(input.amenitySlugs);
   const keptSharing = input.rooms.map((room) => room.sharingType);
 
@@ -1054,14 +1147,27 @@ export async function updateListing(
         data: amenities.map((amenityId) => ({ propertyId, amenityId })),
       });
     }
+    const previousPhotos = new Map(existing.photos.map((photo) => [photo.url, photo]));
     await tx.photo.deleteMany({ where: { propertyId } });
     await tx.photo.createMany({
-      data: input.photoUrls.map((url, index) => ({
-        propertyId,
-        url,
-        sortOrder: index,
-        alt: input.name,
-      })),
+      data: input.photoUrls.map((url, index) => {
+        const previous = previousPhotos.get(url);
+        const detail = input.photoDetails
+          ? photoDetailFor(input, url)
+          : {
+              category: previous?.category ?? ("OTHER" as const),
+              sharingType: previous?.sharingType ?? null,
+            };
+        return {
+          propertyId,
+          url,
+          sortOrder: index,
+          alt: input.name,
+          ...detail,
+          source: previous?.source ?? ("OWNER" as const),
+          uploadedAt: previous ? previous.uploadedAt : new Date(),
+        };
+      }),
     });
     await tx.roomType.deleteMany({
       where: { propertyId, sharingType: { notIn: keptSharing } },

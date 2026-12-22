@@ -54,6 +54,12 @@ export type ListingDraft = {
   contactName: string;
   contactPhone: string;
   photos: string[];
+  photoDetails: Record<string, { category: "BEDROOM" | "BATHROOM" | "KITCHEN" | "ENTRANCE" | "COMMON" | "OTHER"; sharingType: SharingType | "" }>;
+  foodCharge: string;
+  oneTimeCharge: string;
+  depositRefundDays: string;
+  depositRefundTerms: string;
+  tourVideoUrl: string;
 };
 
 export function emptyDraft(): ListingDraft {
@@ -96,6 +102,12 @@ export function emptyDraft(): ListingDraft {
     contactName: "",
     contactPhone: "",
     photos: [],
+    photoDetails: {},
+    foodCharge: "",
+    oneTimeCharge: "",
+    depositRefundDays: "",
+    depositRefundTerms: "",
+    tourVideoUrl: "",
   };
 }
 
@@ -167,6 +179,17 @@ export function validateStep(step: number, draft: ListingDraft): StepErrors {
   }
   if (step === 5) {
     if (!draft.photos.length) errors.photos = "Add at least one photo of your PG";
+    else if (!draft.photos.some((url) => draft.photoDetails?.[url]?.category === "ENTRANCE")) {
+      errors.photos = "Label at least one photo as “Entrance from the street”";
+    }
+    if (draft.tourVideoUrl.trim()) {
+      try {
+        const url = new URL(draft.tourVideoUrl.trim());
+        if (url.protocol !== "https:" && url.protocol !== "http:") errors.tourVideoUrl = "Enter a valid video link";
+      } catch {
+        errors.tourVideoUrl = "Enter a valid video link";
+      }
+    }
   }
   if (step === 6) {
     const phone = draft.contactPhone.replace(/\D/g, "");
@@ -213,6 +236,16 @@ export function draftToPayload(draft: ListingDraft) {
       availableBeds: toInt(room.availableBeds) ?? 0,
     })),
     photoUrls: draft.photos,
+    photoDetails: draft.photos.map((url) => ({
+      url,
+      category: draft.photoDetails?.[url]?.category ?? "OTHER",
+      sharingType: draft.photoDetails?.[url]?.sharingType || null,
+    })),
+    foodCharge: toInt(draft.foodCharge) ?? null,
+    oneTimeCharge: toInt(draft.oneTimeCharge) ?? null,
+    depositRefundDays: toInt(draft.depositRefundDays) ?? null,
+    depositRefundTerms: draft.depositRefundTerms.trim() || undefined,
+    tourVideoUrl: draft.tourVideoUrl.trim(),
   };
 }
 
@@ -243,7 +276,16 @@ type PropertyForDraft = {
   gateClosingTime: string | null;
   contactName: string | null;
   contactPhone: string | null;
-  photos: { url: string }[];
+  photos: {
+    url: string;
+    category?: "BEDROOM" | "BATHROOM" | "KITCHEN" | "ENTRANCE" | "COMMON" | "OTHER";
+    sharingType?: SharingType | null;
+  }[];
+  foodCharge?: number | null;
+  oneTimeCharge?: number | null;
+  depositRefundDays?: number | null;
+  depositRefundTerms?: string | null;
+  tourVideoUrl?: string | null;
   amenities: { amenity: { slug: string } }[];
   roomTypes: {
     sharingType: SharingType;
@@ -306,6 +348,17 @@ export function propertyToDraft(property: PropertyForDraft): ListingDraft {
     contactName: property.contactName ?? "",
     contactPhone: property.contactPhone ?? "",
     photos: property.photos.map((photo) => photo.url),
+    photoDetails: Object.fromEntries(
+      property.photos.map((photo) => [
+        photo.url,
+        { category: photo.category ?? "OTHER", sharingType: photo.sharingType ?? "" },
+      ]),
+    ),
+    foodCharge: str(property.foodCharge),
+    oneTimeCharge: str(property.oneTimeCharge),
+    depositRefundDays: str(property.depositRefundDays),
+    depositRefundTerms: property.depositRefundTerms ?? "",
+    tourVideoUrl: property.tourVideoUrl ?? "",
   };
 }
 
@@ -322,6 +375,28 @@ export function completeness(draft: ListingDraft) {
     draft.amenitySlugs.length >= 5,
     Boolean(draft.gateClosingTime),
     draft.photos.length >= 4,
+    draft.photos.some((url) => draft.photoDetails?.[url]?.category === "ENTRANCE"),
+    Boolean(draft.depositRefundDays || draft.depositRefundTerms.trim()),
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+}
+
+export function missingListingItems(draft: ListingDraft) {
+  const missing: string[] = [];
+  if (draft.description.trim().length < 40) missing.push("A description of at least 40 characters");
+  if (!enabledRooms(draft).length) missing.push("Room types and rent");
+  if (enabledRooms(draft).some((room) => toInt(room.deposit) == null)) missing.push("Deposit for each room type");
+  if (!(draft.maintenanceCharge || draft.electricity === "INCLUDED")) missing.push("Maintenance or included electricity");
+  if (!draft.noticePeriodDays) missing.push("Notice period");
+  if (draft.amenitySlugs.length < 5) missing.push("At least 5 amenities");
+  if (!draft.gateClosingTime) missing.push("Gate closing time");
+  if (draft.photos.length < 4) missing.push("At least 4 photos");
+  if (!draft.photos.some((url) => draft.photoDetails?.[url]?.category === "ENTRANCE")) {
+    missing.push("A photo labelled as the entrance from the street");
+  }
+  if (!draft.photos.some((url) => draft.photoDetails?.[url]?.category === "BATHROOM")) {
+    missing.push("A bathroom photo");
+  }
+  if (!draft.depositRefundDays && !draft.depositRefundTerms.trim()) missing.push("Deposit refund terms");
+  return missing;
 }

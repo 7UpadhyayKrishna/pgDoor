@@ -15,9 +15,12 @@ const AMENITIES = [
   { slug: "parking", label: "Parking" },
   { slug: "power-backup", label: "Power backup" },
   { slug: "housekeeping", label: "Housekeeping" },
+  { slug: "study-table", label: "Study table" },
+  { slug: "attached-bathroom", label: "Attached bathroom" },
 ];
 
 const SORTS = [
+  { value: "monthly_cost", label: "Monthly cost: low to high", needsDestination: false },
   { value: "relevance", label: "Best match", needsDestination: false },
   { value: "true_cost", label: "True monthly cost", needsDestination: true },
   { value: "commute", label: "Shortest commute", needsDestination: true },
@@ -152,6 +155,28 @@ export function FilterForm({
         />
         <p className="mt-1 text-sm text-muted-foreground">Rent up to ₹{budget.toLocaleString("en-IN")}</p>
       </div>
+      <div>
+        <Label htmlFor="monthly-max">Monthly cost up to</Label>
+        <select
+          id="monthly-max"
+          className="mt-2 h-11 w-full rounded-[12px] border border-input bg-white px-3 text-sm"
+          value={params.get("monthlyMax") ?? ""}
+          onChange={(e) =>
+            apply((n) => {
+              if (e.target.value) n.set("monthlyMax", e.target.value);
+              else n.delete("monthlyMax");
+            })
+          }
+        >
+          <option value="">Any monthly cost</option>
+          {[6000, 8000, 10000, 12000, 15000, 18000, 20000, 25000, 30000].map((amount) => (
+            <option key={amount} value={amount}>
+              ₹{amount.toLocaleString("en-IN")}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-muted-foreground">Includes rent, maintenance and fixed electricity.</p>
+      </div>
       {commuteVisible ? (
         <>
           <div>
@@ -202,6 +227,9 @@ export function FilterForm({
               ))}
             </div>
           </div>
+          <details className="rounded-xl border border-input p-3">
+            <summary className="cursor-pointer text-sm font-medium">More commute options</summary>
+            <div className="mt-3 space-y-4">
           <div>
             <Label>Arrival time</Label>
             <input
@@ -269,6 +297,8 @@ export function FilterForm({
               ))}
             </div>
           </div>
+            </div>
+          </details>
         </>
       ) : null}
       <div>
@@ -322,6 +352,92 @@ export function FilterForm({
               {label}
             </button>
           ))}
+        </div>
+      </div>
+      <div>
+        <Label>Stay and cost</Label>
+        <div className="mt-2 space-y-2 text-sm">
+          {[
+            { key: "verified", value: "true", label: "Verified by pgDoor" },
+            { key: "food", value: "true", label: "Food included" },
+            { key: "vegetarianFood", value: "true", label: "Vegetarian food" },
+            { key: "nonVegetarianFood", value: "true", label: "Non-vegetarian food" },
+            { key: "noCurfew", value: "true", label: "No curfew" },
+          ].map((item) => (
+            <label key={item.key} className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={params.get(item.key) === item.value}
+                onChange={() =>
+                  apply((n) => {
+                    if (n.get(item.key) === item.value) n.delete(item.key);
+                    else n.set(item.key, item.value);
+                  })
+                }
+              />
+              {item.label}
+            </label>
+          ))}
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">
+            <span className="font-medium">Lock-in</span>
+            <select
+              className="mt-1 h-11 w-full rounded-xl border border-input bg-white px-3"
+              value={params.get("lockInMax") ?? ""}
+              onChange={(e) =>
+                apply((n) => {
+                  if (e.target.value !== "") n.set("lockInMax", e.target.value);
+                  else n.delete("lockInMax");
+                })
+              }
+            >
+              <option value="">Any lock-in</option>
+              <option value="0">No lock-in</option>
+              <option value="1">Short stay: up to 1 month</option>
+              <option value="3">Up to 3 months</option>
+              <option value="6">Up to 6 months</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="font-medium">Maximum deposit</span>
+            <select
+              className="mt-1 h-11 w-full rounded-xl border border-input bg-white px-3"
+              value={params.get("depositMax") ?? ""}
+              onChange={(e) =>
+                apply((n) => {
+                  if (e.target.value !== "") n.set("depositMax", e.target.value);
+                  else n.delete("depositMax");
+                })
+              }
+            >
+              <option value="">Any deposit</option>
+              <option value="0">No deposit</option>
+              {[5000, 10000, 15000, 20000, 30000].map((amount) => (
+                <option key={amount} value={amount}>
+                  Up to ₹{amount.toLocaleString("en-IN")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm sm:col-span-2">
+            <span className="font-medium">Gate closes at or after</span>
+            <select
+              className="mt-1 h-11 w-full rounded-xl border border-input bg-white px-3"
+              value={params.get("gateAfter") ?? ""}
+              onChange={(e) =>
+                apply((n) => {
+                  if (e.target.value) n.set("gateAfter", e.target.value);
+                  else n.delete("gateAfter");
+                })
+              }
+            >
+              <option value="">Any gate time</option>
+              <option value="21:00">9 PM</option>
+              <option value="22:00">10 PM</option>
+              <option value="23:00">11 PM</option>
+            </select>
+          </label>
         </div>
       </div>
       <div>
